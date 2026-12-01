@@ -30,7 +30,7 @@ from scripts.equivalence import run_equivalence
 from scripts.pybullet_sim import generate_pybullet_script
 from scripts.ros2_export import generate_ros2_package
 from scripts.mjcf_export import generate_mjcf
-from scripts.usd_export import export_usd
+from scripts.usd_export import export_usd, export_usd_with_report
 from scripts.canonical_model import validate_canonical_topology, build_export_skeleton
 from scripts.health_validator import validate_robot, enrich_inertia
 from scripts.urdf_import import parse_urdf
@@ -129,13 +129,16 @@ async def handle_client(websocket):
                 "export_trajectory", "export_trajectory_csv", "save_project",
                 "load_project", "motion_save", "import_urdf", "export_pybullet",
             }
-            if action in protected and SESSION_TOKEN:
+            # Fail-closed: protected actions always require session token (never skip when token exists).
+            # VORTEXA_AUTH_REQUIRED=1 forces rejection if token somehow empty.
+            auth_required = bool(SESSION_TOKEN) or os.environ.get("VORTEXA_AUTH_REQUIRED", "").strip() in ("1", "true", "yes")
+            if action in protected and auth_required:
                 token = data.get("token") or data.get("auth_token") or ""
-                if token != SESSION_TOKEN:
+                if not SESSION_TOKEN or token != SESSION_TOKEN:
                     await websocket.send(json.dumps({
                         "status": "error",
                         "action": action,
-                        "message": "Unauthorized — open UI from local Vortexa server (session token required for exports).",
+                        "message": "Unauthorized — session token required for this action.",
                     }))
                     continue
             logger.info("Action: %s", action)
@@ -436,14 +439,24 @@ async def handle_client(websocket):
 
                 elif action == "export_usd":
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
-                    name = data.get("robot_name") or "vortexa_robot"
+                    name = safe_name(data.get("robot_name") or "vortexa_robot", "vortexa_robot")
                     try:
-                        path = export_usd(topology, robot_name=name, out_dir=ROOT / "urdf")
+                        path, export_report = export_usd_with_report(
+                            topology, robot_name=name, out_dir=ROOT / "urdf"
+                        )
+                        import json as _json
+                        rp = resolve_under(URDF_DIR, f"{name}.usd_export_report.json")
+                        rp.write_text(_json.dumps(export_report, indent=2), encoding="utf-8")
                         response = {
-                            "status": "success",
+                            "status": "success" if not export_report.get("errors") else "partial",
                             "action": "export_usd",
                             "path": str(path),
-                            "message": f"USD ASCII written to {path.name}. Open in Isaac Sim / Omniverse.",
+                            "report_path": str(rp),
+                            "export_report": export_report,
+                            "message": (
+                                f"Structural USDA written to {path.name}. "
+                                "Joints are comments only; not Isaac-verified."
+                            ),
                         }
                     except Exception as e:
                         logger.exception("USD export failed")

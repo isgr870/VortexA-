@@ -22,3 +22,10 @@ Do **not** use Vortexa to control physical hardware without an independent safet
 - **Not** returned by the `health` action (as of v3.6.5).
 - Required for export / project file operations when set.
 - Prefer localhost-only bind; set `VORTEXA_ALLOW_LAN=1` only when intentional.
+
+
+## Session token (v3.8+)
+
+- Protected actions (export, save, import) require the session token from `config/session.json`.
+- Set `VORTEXA_AUTH_REQUIRED=1` to force auth checks even if token generation is misconfigured.
+- Default bind is `127.0.0.1`. Do not expose the bridge to the public internet without a reverse proxy and explicit threat model.

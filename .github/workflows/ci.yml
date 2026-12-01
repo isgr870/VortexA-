@@ -25,6 +25,18 @@ jobs:
         run: python -c "import ast; ast.parse(open('server.py').read())"
       - name: Unit tests
         run: pytest -q tests/
+      - name: Equivalence gate
+        run: |
+          python - <<'PY'
+          from scripts.equivalence import run_equivalence
+          import json
+          from pathlib import Path
+          topo = json.loads(Path("assets/templates/articulated_arm.json").read_text())["links"]
+          r = run_equivalence(topo, robot_name="ci_arm")
+          print(json.dumps({k: r[k] for k in ("passed", "checks")}, indent=2))
+          assert r["passed"], r
+          print("equivalence OK")
+          PY
       - name: Demo smoke
         run: python scripts/demo_smoke.py
       - name: Security helpers

@@ -1,6 +1,6 @@
 # VortexA Support Matrix
 
-**Product version:** 3.7.0  
+**Product version:** 3.8.0  
 **Matrix version:** 0.1  
 **Rule:** Only rows marked **Supported** may be marketed without qualification.
 
@@ -33,9 +33,9 @@ Legend: **Supported** · **Partial** · **Unsupported** · **Planned**
 
 | Format | Emit | Import | Equivalence test | Notes |
 |--------|------|--------|------------------|--------|
-| URDF | **Partial** → target **Supported** | **Partial** | **Planned** | Priority emitter |
-| MJCF | **Partial** | Unsupported | **Planned** | Hierarchy must follow parents |
-| USD / USDA | **Partial** | Unsupported | **Planned** | Structural; physics joints limited |
+| URDF | **Partial** | **Partial** | **Partial** (mass/limits/FK) | Evidence report + equivalence |
+| MJCF | **Partial** | Unsupported | **Planned** | Parent hierarchy + evidence report |
+| USD / USDA | **Partial** | Unsupported | Unsupported | Structural Z-up; joints as comments only |
 | ROS 2 desc. package | **Partial** | — | **Planned** | Skeleton + URDF |
 | SDF world | **Unsupported** | — | — | Not v3.7 |
 
