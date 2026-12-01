@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.kinematics_engine import KinematicsEngine
 from scripts.rigidbody_dynamics import RigidBodyDynamics
 from scripts.urdf_generator_api import generate_urdf, generate_urdf_with_report
+from scripts.equivalence import run_equivalence
 from scripts.pybullet_sim import generate_pybullet_script
 from scripts.ros2_export import generate_ros2_package
 from scripts.mjcf_export import generate_mjcf
@@ -654,6 +655,17 @@ async def handle_client(websocket):
                     }
 
                 
+                
+                elif action == "equivalence":
+                    topology = data.get("topology") or load_template("articulated_arm")["links"]
+                    robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
+                    eq = run_equivalence(topology, robot_name=robot_name)
+                    response = {
+                        "status": "success" if eq.get("passed") else "error",
+                        "action": "equivalence",
+                        **eq,
+                    }
+
                 elif action == "canonical_validate":
                     topology = data.get("topology") or []
                     name = data.get("robot_name") or "vortexa_robot"
