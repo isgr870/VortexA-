@@ -30,6 +30,7 @@ from scripts.pybullet_sim import generate_pybullet_script
 from scripts.ros2_export import generate_ros2_package
 from scripts.mjcf_export import generate_mjcf
 from scripts.usd_export import export_usd
+from scripts.canonical_model import validate_canonical_topology, build_export_skeleton
 from scripts.health_validator import validate_robot, enrich_inertia
 from scripts.urdf_import import parse_urdf
 from scripts.security import safe_name, safe_template_name, resolve_under
@@ -634,6 +635,17 @@ async def handle_client(websocket):
                         "action": "motion_list",
                         "motions": items,
                         "message": f"{len(items)} saved motions.",
+                    }
+
+                
+                elif action == "canonical_validate":
+                    topology = data.get("topology") or []
+                    name = data.get("robot_name") or "vortexa_robot"
+                    report = validate_canonical_topology(topology, robot_name=name)
+                    response = {
+                        "status": "success" if report.get("structural_ok") else "error",
+                        "action": "canonical_validate",
+                        **report,
                     }
 
                 elif action == "health":

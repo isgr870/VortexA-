@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/isgr870/VortexA-/actions/workflows/ci.yml/badge.svg)](https://github.com/isgr870/VortexA-/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-3.6.6-informational)](VERSION)
+[![Version](https://img.shields.io/badge/version-3.7.0-informational)](VERSION)
 [![Release](https://img.shields.io/github/v/release/isgr870/VortexA-?sort=semver)](https://github.com/isgr870/VortexA-/releases)
 
 **Offline-first workspace for designing, validating, and exporting robots — on phone, desktop, and web.**
@@ -71,7 +71,7 @@ python packaging/desktop_entry.py
 - [docs/PRODUCT.md](docs/PRODUCT.md) — product truth table  
 - [ROADMAP.md](ROADMAP.md) — now / next / non-goals  
 
-Canonical engineering contract: [docs/CANONICAL_MODEL.md](docs/CANONICAL_MODEL.md).
+Platform thesis: [docs/PLATFORM_THESIS.md](docs/PLATFORM_THESIS.md) · Support matrix: [docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) · Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Canonical engineering contract: [docs/CANONICAL_MODEL.md](docs/CANONICAL_MODEL.md).
 
 ## Repository layout
 ```
