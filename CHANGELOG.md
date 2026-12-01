@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.7.2 — 2026-12-01
+- **MJCF evidence export:** parent-field hierarchy (branching supported under worldbody)
+- No list-order-only chains; unresolved parents reported
+- `export_mjcf` returns `export_report` + writes `.mjcf_export_report.json`
+- Tests: `tests/test_mjcf_report.py`
+
+# Changelog
+
 ## 3.7.1 — 2026-12-01
 - **URDF evidence export:** `generate_urdf_with_report` — preserved / approximated / defaulted / unsupported
 - No silent parent fallback (unresolved parent → report error, joint omitted)

@@ -301,14 +301,21 @@ async def handle_client(websocket):
                 elif action == "export_mjcf":
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
                     robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
-                    mjcf = generate_mjcf(topology, robot_name=robot_name)
+                    mjcf, export_report = generate_mjcf_with_report(
+                        topology, robot_name=robot_name
+                    )
                     out = resolve_under(URDF_DIR, f"{robot_name}.xml")
                     out.write_text(mjcf, encoding="utf-8")
+                    import json as _json
+                    report_path = resolve_under(URDF_DIR, f"{robot_name}.mjcf_export_report.json")
+                    report_path.write_text(_json.dumps(export_report, indent=2), encoding="utf-8")
                     response = {
-                        "status": "success",
+                        "status": "success" if not export_report.get("errors") else "partial",
                         "action": "export_mjcf",
                         "mjcf": mjcf,
                         "path": str(out),
+                        "report_path": str(report_path),
+                        "export_report": export_report,
                     }
 
                 elif action == "plan_cartesian":
