@@ -1,95 +1,225 @@
 """
-Vortexa Studio - URDF Generator
-Produces standards-compliant Unified Robot Description Format XML.
-Includes proper joint definitions, parent-child tree, and approximate inertias.
-"""
+VortexA Studio — URDF generator with evidence report.
 
+Emits URDF and records what was preserved, approximated, defaulted, or rejected.
+Does not claim simulator verification. See docs/CANONICAL_MODEL.md and SUPPORT_MATRIX.md.
+"""
 from __future__ import annotations
 
-from typing import Sequence, Dict, Any, List
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+
+from scripts.canonical_model import build_export_skeleton, validate_canonical_topology
 from scripts.rigidbody_dynamics import RigidBodyDynamics
 
+EXPORTER_ID = "urdf_generator_api"
+EXPORTER_VERSION = "3.7.0"
 
-def generate_urdf(
+_JOINT_OK = frozenset({"fixed", "revolute", "continuous", "prismatic"})
+_MATERIALS = frozenset({"aluminum", "carbon", "titanium", "plastic", "steel", "abs"})
+
+
+def _f(x: Any, default: float) -> Tuple[float, bool]:
+    """Return (value, used_default)."""
+    if x is None:
+        return float(default), True
+    try:
+        v = float(x)
+        if v != v or v in (float("inf"), float("-inf")):  # NaN/Inf
+            return float(default), True
+        return v, False
+    except (TypeError, ValueError):
+        return float(default), True
+
+
+def _resolve_parent(
+    links: Sequence[Dict[str, Any]],
+    link: Dict[str, Any],
+    index: int,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """
+    Resolve parent link. Returns (parent_link, error_message).
+    Does NOT invent a parent from the previous list item.
+    """
+    parent_id = link.get("parent")
+    if parent_id is None or parent_id == "" or parent_id in ("world", "base_world"):
+        return None, None  # root
+
+    for cand in links:
+        if cand.get("id") == parent_id or cand.get("name") == parent_id:
+            return cand, None
+
+    if isinstance(parent_id, int) and 0 <= parent_id < len(links):
+        return links[parent_id], None
+
+    return None, f"Unresolved parent '{parent_id}' for link '{link.get('name', index)}'"
+
+
+def _axis_xyz(link: Dict[str, Any], report: Dict[str, Any], name: str) -> str:
+    axis = link.get("axis")
+    if isinstance(axis, (list, tuple)) and len(axis) >= 3:
+        try:
+            x, y, z = float(axis[0]), float(axis[1]), float(axis[2])
+            n = (x * x + y * y + z * z) ** 0.5
+            if n > 1e-12:
+                report["preserved"].append(f"{name}: joint axis vector")
+                return f"{x / n:.6f} {y / n:.6f} {z / n:.6f}"
+        except (TypeError, ValueError):
+            pass
+    if isinstance(axis, str) and axis.lower() in ("x", "y", "z"):
+        report.setdefault("preserved", [])
+        # dominant-axis string is common in templates
+        report["preserved"].append(f"{name}: joint axis '{axis.lower()}'")
+        return {"x": "1 0 0", "y": "0 1 0", "z": "0 0 1"}[axis.lower()]
+    report["defaulted"].append(f"{name}: joint axis defaulted to Z")
+    return "0 0 1"
+
+
+def generate_urdf_with_report(
     topology: Sequence[Dict[str, Any]],
     robot_name: str = "vortexa_robot",
     include_materials: bool = True,
-) -> str:
+) -> Tuple[str, Dict[str, Any]]:
     """
-    Compile a Vortexa topology into a valid URDF string.
+    Compile topology → (urdf_xml, export_report).
 
-    Key industry requirements addressed:
-    - Explicit parent-child joint tree
-    - Proper joint types (fixed, revolute, continuous, prismatic)
-    - Axis vectors
-    - Approximate but physically plausible inertial parameters
-    - Visual geometry
-    - Basic collision geometry
+    Report lists preserved / approximated / defaulted / unsupported / errors.
+    Raises ValueError only when topology is empty after validation policy.
     """
+    report = build_export_skeleton(
+        topology,
+        robot_name=robot_name,
+        target_format="urdf",
+        exporter_id=EXPORTER_ID,
+        exporter_version=EXPORTER_VERSION,
+    )
+    # clear skeleton lists we will fill precisely
+    report["preserved"] = []
+    report["approximated"] = []
+    report["defaulted"] = []
+    report["unsupported"] = []
+    report["warnings"] = list(report.get("warnings") or [])
+    report["errors"] = list(report.get("errors") or [])
+
     if not topology:
+        report["structural_ok"] = False
+        report["errors"].append("Topology cannot be empty")
         raise ValueError("Topology cannot be empty")
 
-    # Build quick lookup and ensure ordered parent-child
-    links = list(topology)
-    name_to_link = {link.get("name", f"link_{i}"): link for i, link in enumerate(links)}
+    struct = validate_canonical_topology(topology, robot_name=robot_name)
+    report["structural_ok"] = struct["structural_ok"]
+    for issue in struct.get("issues") or []:
+        if issue.get("level") == "error":
+            report["errors"].append(issue["message"])
+        else:
+            report["warnings"].append(issue["message"])
 
-    # Compute better inertias
+    links = list(topology)
     dyn = RigidBodyDynamics(links)
-    inertias = {item["name"]: item for item in dyn.link_inertias()}
+    computed_inertias = {item["name"]: item for item in dyn.link_inertias()}
 
     lines: List[str] = [
         '<?xml version="1.0"?>',
         f'<robot name="{robot_name}">',
         "",
-        "  <!-- Generated by Vortexa Studio v3.5 -->",
-        "  <!-- Validate this URDF in Gazebo / Isaac / your target toolchain -->",
+        f"  <!-- Generated by VortexA Studio {EXPORTER_VERSION} ({EXPORTER_ID}) -->",
+        "  <!-- Evidence report accompanies this file. Not simulator-verified by generation alone. -->",
         "",
     ]
 
     if include_materials:
-        lines.extend([
-            '  <material name="aluminum">',
-            '    <color rgba="0.7 0.7 0.75 1"/>',
-            "  </material>",
-            '  <material name="carbon">',
-            '    <color rgba="0.15 0.15 0.15 1"/>',
-            "  </material>",
-            '  <material name="titanium">',
-            '    <color rgba="0.6 0.65 0.7 1"/>',
-            "  </material>",
-            '  <material name="plastic">',
-            '    <color rgba="0.9 0.6 0.2 1"/>',
-            "  </material>",
-            '  <material name="steel">',
-            '    <color rgba="0.45 0.47 0.5 1"/>',
-            "  </material>",
-            '  <material name="abs">',
-            '    <color rgba="0.25 0.7 0.95 1"/>',
-            "  </material>",
-            "",
-        ])
+        for mat, rgba in (
+            ("aluminum", "0.7 0.7 0.75 1"),
+            ("carbon", "0.15 0.15 0.15 1"),
+            ("titanium", "0.6 0.65 0.7 1"),
+            ("plastic", "0.9 0.6 0.2 1"),
+            ("steel", "0.45 0.47 0.5 1"),
+            ("abs", "0.25 0.7 0.95 1"),
+        ):
+            lines.append(f'  <material name="{mat}">')
+            lines.append(f'    <color rgba="{rgba}"/>')
+            lines.append("  </material>")
+        lines.append("")
 
-    # Emit all links first
-    for link in links:
-        name = link.get("name", "unnamed_link")
-        mass = float(link.get("mass", 1.0))
-        length = float(link.get("length", 0.3))
-        radius = float(link.get("radius", 0.05))
-        material = link.get("material", "aluminum").lower().replace(" ", "_").replace("+", "")
-        if material not in ("aluminum", "carbon", "titanium", "plastic", "steel", "abs"):
+    for i, link in enumerate(links):
+        name = str(link.get("name") or f"link_{i}")
+        mass, mass_def = _f(link.get("mass"), 1.0)
+        length, len_def = _f(link.get("length"), 0.3)
+        radius, rad_def = _f(link.get("radius"), 0.05)
+
+        if mass_def:
+            report["defaulted"].append(f"{name}: mass defaulted to 1.0 kg")
+        else:
+            report["preserved"].append(f"{name}: mass")
+
+        if len_def or rad_def:
+            report["defaulted"].append(
+                f"{name}: geometry length/radius "
+                f"{'defaulted' if len_def or rad_def else 'from input'}"
+            )
+        else:
+            report["preserved"].append(f"{name}: cylinder length/radius")
+
+        material = str(link.get("material", "aluminum")).lower().replace(" ", "_").replace("+", "")
+        if material not in _MATERIALS:
+            report["defaulted"].append(f"{name}: material '{material}' → aluminum")
             material = "aluminum"
+        else:
+            report["preserved"].append(f"{name}: material")
 
-        inertia = inertias.get(name, {
-            "ixx": 0.01, "iyy": 0.01, "izz": 0.01,
-            "ixy": 0.0, "ixz": 0.0, "iyz": 0.0,
-        })
+        # Inertia: prefer full tensor from input
+        inertia_src = link.get("inertia")
+        if isinstance(inertia_src, dict) and all(
+            k in inertia_src for k in ("ixx", "iyy", "izz")
+        ):
+            try:
+                inertia = {
+                    "ixx": float(inertia_src.get("ixx", 0.01)),
+                    "iyy": float(inertia_src.get("iyy", 0.01)),
+                    "izz": float(inertia_src.get("izz", 0.01)),
+                    "ixy": float(inertia_src.get("ixy", 0.0)),
+                    "ixz": float(inertia_src.get("ixz", 0.0)),
+                    "iyz": float(inertia_src.get("iyz", 0.0)),
+                }
+                report["preserved"].append(f"{name}: inertia tensor (from input)")
+            except (TypeError, ValueError):
+                inertia = computed_inertias.get(name, {
+                    "ixx": 0.01, "iyy": 0.01, "izz": 0.01,
+                    "ixy": 0.0, "ixz": 0.0, "iyz": 0.0,
+                })
+                report["approximated"].append(
+                    f"{name}: inertia from cylinder estimate (input tensor invalid)"
+                )
+        else:
+            inertia = computed_inertias.get(name, {
+                "ixx": 0.01, "iyy": 0.01, "izz": 0.01,
+                "ixy": 0.0, "ixz": 0.0, "iyz": 0.0,
+            })
+            report["approximated"].append(
+                f"{name}: inertia from solid-cylinder estimate about link axis"
+            )
 
-        # Center of mass roughly at mid-link for a cylinder
-        com_z = length / 2.0
+        # CoM
+        com = link.get("com") or link.get("center_of_mass")
+        if isinstance(com, dict) and all(k in com for k in ("x", "y", "z")):
+            try:
+                cx, cy, cz = float(com["x"]), float(com["y"]), float(com["z"])
+                report["preserved"].append(f"{name}: center of mass")
+            except (TypeError, ValueError):
+                cx, cy, cz = 0.0, 0.0, length / 2.0
+                report["approximated"].append(f"{name}: CoM at cylinder mid-length")
+        else:
+            cx, cy, cz = 0.0, 0.0, length / 2.0
+            report["approximated"].append(f"{name}: CoM at cylinder mid-length")
+
+        report["approximated"].append(
+            f"{name}: visual/collision as cylinder (mesh not emitted in v{EXPORTER_VERSION})"
+        )
+        if link.get("mesh") or link.get("visual_mesh"):
+            report["unsupported"].append(f"{name}: custom mesh not written to URDF")
 
         lines.append(f'  <link name="{name}">')
         lines.append("    <inertial>")
-        lines.append(f'      <origin xyz="0 0 {com_z:.6f}" rpy="0 0 0"/>')
+        lines.append(f'      <origin xyz="{cx:.6f} {cy:.6f} {cz:.6f}" rpy="0 0 0"/>')
         lines.append(f'      <mass value="{mass:.6f}"/>')
         lines.append(
             f'      <inertia ixx="{inertia["ixx"]:.8f}" ixy="{inertia["ixy"]:.8f}" '
@@ -98,17 +228,19 @@ def generate_urdf(
         )
         lines.append("    </inertial>")
         lines.append("    <visual>")
-        lines.append(f'      <origin xyz="0 0 {com_z:.6f}" rpy="0 0 0"/>')
+        lines.append(f'      <origin xyz="0 0 {length / 2.0:.6f}" rpy="0 0 0"/>')
         lines.append("      <geometry>")
         lines.append(f'        <cylinder radius="{radius:.6f}" length="{length:.6f}"/>')
         lines.append("      </geometry>")
         lines.append(f'      <material name="{material}"/>')
         lines.append("    </visual>")
         col = link.get("collision") or {}
-        col_r = float(col.get("radius", radius * 1.05))
-        col_l = float(col.get("length", length * 1.02))
+        col_r, col_r_def = _f(col.get("radius"), radius * 1.05)
+        col_l, col_l_def = _f(col.get("length"), length * 1.02)
+        if col_r_def or col_l_def:
+            report["defaulted"].append(f"{name}: collision cylinder slightly inflated from visual")
         lines.append("    <collision>")
-        lines.append(f'      <origin xyz="0 0 {com_z:.6f}" rpy="0 0 0"/>')
+        lines.append(f'      <origin xyz="0 0 {length / 2.0:.6f}" rpy="0 0 0"/>')
         lines.append("      <geometry>")
         lines.append(f'        <cylinder radius="{col_r:.6f}" length="{col_l:.6f}"/>')
         lines.append("      </geometry>")
@@ -116,60 +248,81 @@ def generate_urdf(
         lines.append("  </link>")
         lines.append("")
 
-    # Emit joints (skip the root which has parent=null)
+    # Joints — no silent previous-link parent
     for i, link in enumerate(links):
-        parent_id = link.get("parent")
-        if parent_id is None:
-            continue  # root link
-
-        # Resolve parent name
-        parent_link = None
-        for cand in links:
-            if cand.get("id") == parent_id or cand.get("name") == parent_id:
-                parent_link = cand
-                break
-        if parent_link is None and isinstance(parent_id, int) and 0 <= parent_id < len(links):
-            parent_link = links[parent_id]
-
-        if parent_link is None:
-            # Fallback: previous link
-            parent_link = links[i - 1] if i > 0 else None
-        if parent_link is None:
+        parent_link, perr = _resolve_parent(links, link, i)
+        if perr:
+            report["errors"].append(perr)
+            report["warnings"].append(f"Joint omitted: {perr}")
             continue
+        if parent_link is None:
+            continue  # root
 
-        parent_name = parent_link.get("name", "base")
-        child_name = link.get("name", f"link_{i}")
-        joint_type = link.get("type", "revolute")
-        if joint_type not in ("fixed", "revolute", "continuous", "prismatic"):
+        parent_name = str(parent_link.get("name") or "base")
+        child_name = str(link.get("name") or f"link_{i}")
+        report["preserved"].append(f"joint {parent_name} → {child_name}: parent/child")
+
+        joint_type = str(link.get("type") or "revolute")
+        if joint_type not in _JOINT_OK:
+            report["defaulted"].append(
+                f"{child_name}: joint type '{joint_type}' not in {_JOINT_OK} → revolute"
+            )
             joint_type = "revolute"
+        else:
+            report["preserved"].append(f"{child_name}: joint type {joint_type}")
 
-        axis = link.get("axis", "z")
-        axis_vec = {"x": "1 0 0", "y": "0 1 0", "z": "0 0 1"}.get(axis, "0 0 1")
+        axis_vec = _axis_xyz(link, report, child_name)
 
-        # Joint origin: place at the end of the parent link
-        parent_length = float(parent_link.get("length", 0.3))
-        origin_xyz = f"0 0 {parent_length:.6f}"
+        # Origin: explicit origin.xyz or parent length along Z
+        origin = link.get("origin") or {}
+        if isinstance(origin, dict) and origin.get("xyz") is not None:
+            xyz = origin["xyz"]
+            if isinstance(xyz, (list, tuple)) and len(xyz) >= 3:
+                origin_xyz = f"{float(xyz[0]):.6f} {float(xyz[1]):.6f} {float(xyz[2]):.6f}"
+                report["preserved"].append(f"{child_name}: joint origin xyz")
+            else:
+                parent_length, _ = _f(parent_link.get("length"), 0.3)
+                origin_xyz = f"0 0 {parent_length:.6f}"
+                report["approximated"].append(
+                    f"{child_name}: joint origin at end of parent length (Z)"
+                )
+        else:
+            parent_length, _ = _f(parent_link.get("length"), 0.3)
+            origin_xyz = f"0 0 {parent_length:.6f}"
+            report["approximated"].append(
+                f"{child_name}: joint origin at end of parent length (Z)"
+            )
+
+        rpy = "0 0 0"
+        if isinstance(origin, dict) and origin.get("rpy") is not None:
+            rp = origin["rpy"]
+            if isinstance(rp, (list, tuple)) and len(rp) >= 3:
+                rpy = f"{float(rp[0]):.6f} {float(rp[1]):.6f} {float(rp[2]):.6f}"
+                report["preserved"].append(f"{child_name}: joint origin rpy")
 
         joint_name = f"{parent_name}_to_{child_name}"
-
         lines.append(f'  <joint name="{joint_name}" type="{joint_type}">')
         lines.append(f'    <parent link="{parent_name}"/>')
         lines.append(f'    <child link="{child_name}"/>')
-        lines.append(f'    <origin xyz="{origin_xyz}" rpy="0 0 0"/>')
+        lines.append(f'    <origin xyz="{origin_xyz}" rpy="{rpy}"/>')
         lines.append(f'    <axis xyz="{axis_vec}"/>')
 
         if joint_type in ("revolute", "prismatic"):
             lim = link.get("limit") or {}
             if joint_type == "revolute":
-                lo = float(lim.get("lower", -3.1416))
-                hi = float(lim.get("upper", 3.1416))
-                eff = float(lim.get("effort", 100.0))
-                vel = float(lim.get("velocity", 2.0))
+                lo, lo_d = _f(lim.get("lower"), -3.1416)
+                hi, hi_d = _f(lim.get("upper"), 3.1416)
+                eff, eff_d = _f(lim.get("effort"), 100.0)
+                vel, vel_d = _f(lim.get("velocity"), 2.0)
             else:
-                lo = float(lim.get("lower", 0.0))
-                hi = float(lim.get("upper", 0.3))
-                eff = float(lim.get("effort", 50.0))
-                vel = float(lim.get("velocity", 0.5))
+                lo, lo_d = _f(lim.get("lower"), 0.0)
+                hi, hi_d = _f(lim.get("upper"), 0.3)
+                eff, eff_d = _f(lim.get("effort"), 50.0)
+                vel, vel_d = _f(lim.get("velocity"), 0.5)
+            if any((lo_d, hi_d, eff_d, vel_d)):
+                report["defaulted"].append(f"{child_name}: one or more joint limits defaulted")
+            else:
+                report["preserved"].append(f"{child_name}: joint limits")
             lines.append(
                 f'    <limit lower="{lo:.6f}" upper="{hi:.6f}" effort="{eff:.3f}" velocity="{vel:.3f}"/>'
             )
@@ -178,4 +331,27 @@ def generate_urdf(
         lines.append("")
 
     lines.append("</robot>")
-    return "\n".join(lines)
+    report["compatibility_verification"] = "not_tested"
+    # Dedupe long lists for readability
+    for key in ("preserved", "approximated", "defaulted", "unsupported"):
+        seen = set()
+        uniq = []
+        for item in report[key]:
+            if item not in seen:
+                seen.add(item)
+                uniq.append(item)
+        report[key] = uniq
+
+    return "\n".join(lines), report
+
+
+def generate_urdf(
+    topology: Sequence[Dict[str, Any]],
+    robot_name: str = "vortexa_robot",
+    include_materials: bool = True,
+) -> str:
+    """Backward-compatible: return URDF XML only."""
+    xml, _report = generate_urdf_with_report(
+        topology, robot_name=robot_name, include_materials=include_materials
+    )
+    return xml

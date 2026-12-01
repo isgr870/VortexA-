@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.kinematics_engine import KinematicsEngine
 from scripts.rigidbody_dynamics import RigidBodyDynamics
-from scripts.urdf_generator_api import generate_urdf
+from scripts.urdf_generator_api import generate_urdf, generate_urdf_with_report
 from scripts.pybullet_sim import generate_pybullet_script
 from scripts.ros2_export import generate_ros2_package
 from scripts.mjcf_export import generate_mjcf
@@ -259,14 +259,23 @@ async def handle_client(websocket):
                 elif action == "compile_urdf":
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
                     robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
-                    urdf_str = generate_urdf(topology, robot_name=robot_name)
+                    urdf_str, export_report = generate_urdf_with_report(
+                        topology, robot_name=robot_name
+                    )
                     out_path = resolve_under(URDF_DIR, f"{robot_name}.urdf")
                     out_path.write_text(urdf_str, encoding="utf-8")
+                    report_path = resolve_under(URDF_DIR, f"{robot_name}.export_report.json")
+                    import json as _json
+                    report_path.write_text(
+                        _json.dumps(export_report, indent=2), encoding="utf-8"
+                    )
                     response = {
-                        "status": "success",
+                        "status": "success" if not export_report.get("errors") else "partial",
                         "action": "compile_urdf",
                         "urdf": urdf_str,
                         "path": str(out_path),
+                        "report_path": str(report_path),
+                        "export_report": export_report,
                     }
 
                 elif action == "export_pybullet":

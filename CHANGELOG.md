@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.7.1 — 2026-12-01
+- **URDF evidence export:** `generate_urdf_with_report` — preserved / approximated / defaulted / unsupported
+- No silent parent fallback (unresolved parent → report error, joint omitted)
+- Prefer input mass, inertia tensor, CoM, limits, axis vectors when valid
+- Mesh explicitly listed as unsupported in report
+- `compile_urdf` writes `.urdf` + `.export_report.json` and returns `export_report`
+- Tests: `tests/test_urdf_report.py`
+
+# Changelog
+
 ## 3.7.0 — 2026-12-01
 - **Platform foundation:** thesis, support matrix, Africa/on-the-go deployment guide
 - **Canonical model module** (`scripts/canonical_model.py`) — structural validation + export skeleton
