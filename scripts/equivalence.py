@@ -13,8 +13,9 @@ import math
 
 from scripts.kinematics_engine import KinematicsEngine
 from scripts.urdf_generator_api import generate_urdf_with_report
+from scripts.mjcf_export import generate_mjcf_with_report
 
-EQUIV_VERSION = "3.7.3"
+EQUIV_VERSION = "3.8.1"
 
 
 def _finite(x: float) -> bool:
@@ -121,6 +122,28 @@ def parse_urdf_joint_limits(urdf_xml: str) -> List[Dict[str, Any]]:
     return out
 
 
+
+
+def parse_mjcf_masses(mjcf_xml: str) -> float:
+    """Sum mass attributes from MJCF inertial elements."""
+    # minidom/pretty xml — ElementTree handles
+    try:
+        root = ET.fromstring(mjcf_xml)
+    except ET.ParseError:
+        # strip XML declaration quirks
+        start = mjcf_xml.find("<mujoco")
+        if start < 0:
+            return 0.0
+        root = ET.fromstring(mjcf_xml[start:])
+    total = 0.0
+    for el in root.iter("inertial"):
+        try:
+            total += float(el.get("mass") or 0)
+        except ValueError:
+            pass
+    return total
+
+
 def run_equivalence(
     topology: Sequence[Dict[str, Any]],
     *,
@@ -217,5 +240,30 @@ def run_equivalence(
         "error_count": len(export_report.get("errors") or []),
         "approximated_count": len(export_report.get("approximated") or []),
     }
+
+    # MJCF mass sum
+    try:
+        mjcf_xml, mjcf_report = generate_mjcf_with_report(topology, robot_name=robot_name)
+        mjcf_mass = parse_mjcf_masses(mjcf_xml)
+        mjcf_ok = abs(mjcf_mass - topo_mass) <= mass_tol * max(1.0, abs(topo_mass))
+        result["checks"].append({
+            "id": "mjcf_mass_sum",
+            "ok": mjcf_ok,
+            "detail": f"topology_mass={topo_mass:.9f} mjcf_mass={mjcf_mass:.9f}",
+        })
+        if not mjcf_ok:
+            result["passed"] = False
+        result["mjcf_export_summary"] = {
+            "structural_ok": mjcf_report.get("structural_ok"),
+            "error_count": len(mjcf_report.get("errors") or []),
+        }
+    except Exception as e:
+        result["checks"].append({
+            "id": "mjcf_mass_sum",
+            "ok": False,
+            "detail": f"mjcf export failed: {e}",
+        })
+        result["passed"] = False
+
     result["compatibility_verification"] = "not_tested"
     return result

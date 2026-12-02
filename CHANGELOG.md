@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.1 — 2026-12-02
+- **Equivalence:** MJCF mass-sum check alongside URDF
+- **ROS 2 description export:** configurable maintainer; evidence report; no silent `user@vortexa.local` when email provided; documents not-a-control-stack
+- Tests: `test_ros2_export.py`; equivalence covers `mjcf_mass_sum`
+
+# Changelog
+
 ## 3.8.0 — 2026-12-01
 ### Three foundation phases
 1. **CI equivalence gate** — articulated_arm mass/limits/FK vs URDF on every CI run

@@ -294,12 +294,19 @@ async def handle_client(websocket):
                 elif action == "export_ros2":
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
                     robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
-                    files = generate_ros2_package(topology, robot_name=robot_name)
+                    files, export_report = generate_ros2_package_with_report(
+                        topology,
+                        robot_name=robot_name,
+                        package_name=data.get("package_name"),
+                        maintainer_name=data.get("maintainer_name"),
+                        maintainer_email=data.get("maintainer_email"),
+                    )
                     response = {
-                        "status": "success",
+                        "status": "success" if not export_report.get("errors") else "partial",
                         "action": "export_ros2",
                         "package_name": f"{robot_name}_description",
                         "files": files,
+                        "export_report": export_report,
                     }
 
                 elif action == "export_mjcf":
