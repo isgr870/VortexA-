@@ -1,5 +1,5 @@
 /* Minimal shell cache for offline UI (API/WS still need local bridge). */
-const CACHE = 'vortexa-shell-v3510';
+const CACHE = 'vortexa-shell-v382';
 const ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/vendor/three/three.min.js'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
