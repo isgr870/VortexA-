@@ -28,6 +28,7 @@ from scripts.rigidbody_dynamics import RigidBodyDynamics
 from scripts.urdf_generator_api import generate_urdf, generate_urdf_with_report
 from scripts.equivalence import run_equivalence
 from scripts.bom_fabricator import build_bom, fabrication_brief, bom_markdown, load_materials_catalog
+from scripts.release_pack import build_release_pack
 from scripts.pybullet_sim import generate_pybullet_script
 from scripts.ros2_export import generate_ros2_package
 from scripts.mjcf_export import generate_mjcf
@@ -678,6 +679,23 @@ async def handle_client(websocket):
                 
                 
                 
+                
+                elif action == "release_pack":
+                    topology = data.get("topology") or load_template("articulated_arm")["links"]
+                    robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
+                    pack_dir = resolve_under(URDF_DIR, f"{robot_name}_release")
+                    # resolve_under may return file path style — ensure dir
+                    pack_dir = Path(str(pack_dir))
+                    if pack_dir.suffix:
+                        pack_dir = pack_dir.with_suffix("")
+                    manifest = build_release_pack(topology, robot_name=robot_name, out_dir=pack_dir)
+                    response = {
+                        "status": "success" if manifest.get("equivalence_passed") else "partial",
+                        "action": "release_pack",
+                        "manifest": manifest,
+                        "path": str(pack_dir),
+                    }
+
                 elif action == "bom":
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
                     robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")

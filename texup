@@ -1,9 +1,16 @@
-#!/data/data/com.termux/files/usr/bin/bash
-# texup - start Vortexa Studio
-ROOT=/data/data/com.termux/files/home/VortexA
-cd "$ROOT" || { echo "Missing $ROOT"; exit 1; }
-export VORTEXA_PORT=8766
-export VORTEXA_HOST=127.0.0.1
+#!/usr/bin/env bash
+# texup — start VortexA Studio
+set -e
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+# Termux default if launched from PATH copy
+if [ ! -f "$ROOT/server.py" ]; then
+  ROOT="${HOME}/VortexA"
+fi
+cd "$ROOT" || { echo "Missing VortexA at $ROOT"; exit 1; }
+export VORTEXA_PORT="${VORTEXA_PORT:-8766}"
+export VORTEXA_HOST="${VORTEXA_HOST:-127.0.0.1}"
+VER=$(tr -d '[:space:]' < VERSION 2>/dev/null || echo "0")
+VER_Q=$(echo "$VER" | tr -d '.')
 pkill -f "python3 server.py" 2>/dev/null || true
 pkill -f "http.server 8080" 2>/dev/null || true
 sleep 0.5
@@ -13,7 +20,8 @@ python3 -u -m http.server 8080 --bind 127.0.0.1 > http.log 2>&1 &
 echo $! > vortexa_http.pid
 sleep 1
 echo "Vortexa Studio started"
-echo "  UI  -> http://127.0.0.1:8080/?v=3510"
-echo "  WS  -> ws://127.0.0.1:8766"
-head -6 server.log 2>/dev/null
+echo "  UI  -> http://127.0.0.1:8080/?v=${VER_Q}"
+echo "  WS  -> ws://127.0.0.1:${VORTEXA_PORT}"
+echo "  VER -> ${VER}"
+head -6 server.log 2>/dev/null || true
 echo "Stop with: texoff"
