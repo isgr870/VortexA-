@@ -67,6 +67,30 @@ if not SESSION_TOKEN:
     SESSION_TOKEN = _secrets.token_urlsafe(24)
 
 
+import time as _time
+import weakref as _weakref
+
+PUBLIC_MODE = os.environ.get("VORTEXA_PUBLIC", "").strip().lower() in ("1", "true", "yes")
+PUBLIC_BLOCKED = {
+    "save_project", "load_project", "list_projects",
+    "motion_save", "motion_list", "import_urdf",
+}
+RATE_PER_SEC = float(os.environ.get("VORTEXA_RATE_PER_SEC", "5"))
+RATE_BURST = float(os.environ.get("VORTEXA_RATE_BURST", "10"))
+_BUCKETS = _weakref.WeakKeyDictionary()
+
+def _rate_ok(ws) -> bool:
+    now = _time.monotonic()
+    try:
+        tokens, last = _BUCKETS.get(ws, (RATE_BURST, now))
+        tokens = min(RATE_BURST, tokens + (now - last) * RATE_PER_SEC)
+        ok = tokens >= 1
+        _BUCKETS[ws] = (tokens - 1 if ok else tokens, now)
+        return ok
+    except TypeError:
+        return True
+
+
 TEMPLATES_DIR = ROOT / "assets" / "templates"
 KIT_DIR = ROOT / "assets" / "kit"
 URDF_DIR = ROOT / "urdf"
@@ -111,6 +135,12 @@ async def handle_client(websocket):
             logger.warning("Rejected Origin %s from %s", origin, client)
             await websocket.close(code=1008, reason="origin not allowed")
             return
+    if PUBLIC_MODE:
+        _allowed = {o.rstrip("/") for o in ALLOWED_ORIGINS}
+        if not origin or origin.rstrip("/") not in _allowed:
+            logger.warning("Public mode rejected origin %s from %s", origin, client)
+            await websocket.close(code=1008, reason="origin not allowed")
+            return
     logger.info("Client connected: %s origin=%s", client, origin)
 
     try:
@@ -125,6 +155,15 @@ async def handle_client(websocket):
                 continue
 
             action = data.get("action")
+            if PUBLIC_MODE:
+                if action in PUBLIC_BLOCKED:
+                    await websocket.send(json.dumps({"status": "error", "action": action,
+                        "message": "Not available in the public demo. Run Vortexa locally for file and project features."}))
+                    continue
+                if not _rate_ok(websocket):
+                    await websocket.send(json.dumps({"status": "error", "action": action,
+                        "message": "Rate limit exceeded. Please slow down."}))
+                    continue
             # Token gate for mutating / export / filesystem actions
             protected = {
                 "compile_urdf", "export_ros2", "export_mjcf", "export_usd",
@@ -134,7 +173,7 @@ async def handle_client(websocket):
             # Fail-closed: protected actions always require session token (never skip when token exists).
             # VORTEXA_AUTH_REQUIRED=1 forces rejection if token somehow empty.
             auth_required = bool(SESSION_TOKEN) or os.environ.get("VORTEXA_AUTH_REQUIRED", "").strip() in ("1", "true", "yes")
-            if action in protected and auth_required:
+            if action in protected and auth_required and not PUBLIC_MODE:
                 token = data.get("token") or data.get("auth_token") or ""
                 if not SESSION_TOKEN or token != SESSION_TOKEN:
                     await websocket.send(json.dumps({
@@ -931,7 +970,7 @@ async def handle_client(websocket):
                 logger.exception("Error processing action %s", action)
                 await websocket.send(json.dumps({
                     "status": "error",
-                    "message": str(e),
+                    "message": ("Internal error" if PUBLIC_MODE else str(e)),
                     "action": action,
                 }))
 
