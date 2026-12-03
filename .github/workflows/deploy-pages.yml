@@ -32,10 +32,13 @@ jobs:
       - name: Build static site
         run: |
           mkdir -p dist
-          cp index.html dist/
-          [ -d assets ] && cp -r assets dist/assets || true
+          cp index.html sw.js manifest.webmanifest dist/
+          for d in assets vendor; do
+            if [ -d "$d" ]; then cp -r "$d" "dist/$d"; fi
+          done
           cp -r site/. dist/
           touch dist/.nojekyll
+          ls -R dist | head -50
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
