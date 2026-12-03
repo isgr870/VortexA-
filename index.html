@@ -541,7 +541,10 @@
   <script>
   /* VortexaCore — non-module UI + WS so Termux works even if ES modules fail */
   (function(){
-    const WS_URLS = ['ws://127.0.0.1:8766','ws://localhost:8766','ws://127.0.0.1:8765','ws://localhost:8765'];
+    const IS_LOCAL = ['localhost','127.0.0.1','::1'].includes(location.hostname);
+const API_HOST = IS_LOCAL ? '127.0.0.1:8766' : (window.VORTEXA_API_HOST || location.host);
+const WS_SCHEME = IS_LOCAL ? 'ws' : 'wss';
+const WS_URLS = [WS_SCHEME + '://' + API_HOST];
     let ws = null, wsIdx = 0, retryTimer = null;
     let topology = [], jointAngles = [], currentTemplateId = 'articulated_arm';
     let tcpOffset = { xyz: [0,0,0.05], rpy: [0,0,0] };
@@ -1840,12 +1843,10 @@
       }
     }
 
-    const WS_URLS = [
-      'ws://127.0.0.1:8766',
-      'ws://localhost:8766',
-      'ws://127.0.0.1:8765',
-      'ws://localhost:8765'
-    ];
+    const IS_LOCAL2 = ['localhost','127.0.0.1','::1'].includes(location.hostname);
+    const API_HOST2 = IS_LOCAL2 ? '127.0.0.1:8766' : (window.VORTEXA_API_HOST || location.host);
+    const WS_SCHEME2 = IS_LOCAL2 ? 'ws' : 'wss';
+    const WS_URLS = [WS_SCHEME2 + '://' + API_HOST2];
     let wsIdx = 0;
     let wsRetryTimer = null;
     if (pill) {
