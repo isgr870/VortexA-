@@ -2,11 +2,16 @@
 # texup — start VortexA Studio
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-# Termux default if launched from PATH copy
 if [ ! -f "$ROOT/server.py" ]; then
   ROOT="${HOME}/VortexA"
 fi
 cd "$ROOT" || { echo "Missing VortexA at $ROOT"; exit 1; }
+# Keep ~/bin/texup in sync when possible
+if [ -d "${HOME}/bin" ]; then
+  cp -f "$ROOT/texup" "${HOME}/bin/texup" 2>/dev/null || true
+  cp -f "$ROOT/texoff" "${HOME}/bin/texoff" 2>/dev/null || true
+  chmod +x "${HOME}/bin/texup" "${HOME}/bin/texoff" 2>/dev/null || true
+fi
 export VORTEXA_PORT="${VORTEXA_PORT:-8766}"
 export VORTEXA_HOST="${VORTEXA_HOST:-127.0.0.1}"
 VER=$(tr -d '[:space:]' < VERSION 2>/dev/null || echo "0")
