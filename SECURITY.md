@@ -3,8 +3,8 @@
 ## Supported versions
 | Version | Supported |
 |---------|-----------|
-| 3.6.x   | Yes |
-| < 3.6   | Limited |
+| 3.9.x   | Yes |
+| < 3.9   | Limited |
 
 ## Default posture
 - Bridge binds to **127.0.0.1** only unless `VORTEXA_ALLOW_LAN=1`.
@@ -29,3 +29,6 @@ Do **not** use Vortexa to control physical hardware without an independent safet
 - Protected actions (export, save, import) require the session token from `config/session.json`.
 - Set `VORTEXA_AUTH_REQUIRED=1` to force auth checks even if token generation is misconfigured.
 - Default bind is `127.0.0.1`. Do not expose the bridge to the public internet without a reverse proxy and explicit threat model.
+
+## Public web demo
+The hosted demo at https://isgr870.github.io/VortexA-/ is a static, stateless site. It stores no accounts or projects on a server. The local bridge described above is not exposed by the demo.
