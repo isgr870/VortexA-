@@ -74,6 +74,8 @@ PUBLIC_MODE = os.environ.get("VORTEXA_PUBLIC", "").strip().lower() in ("1", "tru
 PUBLIC_BLOCKED = {
     "save_project", "load_project", "list_projects",
     "motion_save", "motion_list", "import_urdf",
+    "export_ros2", "export_mjcf", "export_usd", "release_pack",
+    "export_trajectory", "export_trajectory_csv",
 }
 RATE_PER_SEC = float(os.environ.get("VORTEXA_RATE_PER_SEC", "5"))
 RATE_BURST = float(os.environ.get("VORTEXA_RATE_BURST", "10"))
@@ -307,21 +309,22 @@ async def handle_client(websocket):
                     urdf_str, export_report = generate_urdf_with_report(
                         topology, robot_name=robot_name
                     )
-                    out_path = resolve_under(URDF_DIR, f"{robot_name}.urdf")
-                    out_path.write_text(urdf_str, encoding="utf-8")
-                    report_path = resolve_under(URDF_DIR, f"{robot_name}.export_report.json")
-                    import json as _json
-                    report_path.write_text(
-                        _json.dumps(export_report, indent=2), encoding="utf-8"
-                    )
                     response = {
                         "status": "success" if not export_report.get("errors") else "partial",
                         "action": "compile_urdf",
                         "urdf": urdf_str,
-                        "path": str(out_path),
-                        "report_path": str(report_path),
                         "export_report": export_report,
                     }
+                    if not PUBLIC_MODE:
+                        out_path = resolve_under(URDF_DIR, f"{robot_name}.urdf")
+                        out_path.write_text(urdf_str, encoding="utf-8")
+                        report_path = resolve_under(URDF_DIR, f"{robot_name}.export_report.json")
+                        import json as _json
+                        report_path.write_text(
+                            _json.dumps(export_report, indent=2), encoding="utf-8"
+                        )
+                        response["path"] = str(out_path)
+                        response["report_path"] = str(report_path)
 
                 elif action == "export_pybullet":
                     urdf_filename = data.get("urdf_filename", "vortexa_robot.urdf")
