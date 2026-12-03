@@ -49,3 +49,9 @@ def test_fabrication_brief():
 def test_markdown():
     md = bom_markdown(build_bom(_arm(), robot_name="demo"))
     assert "BOM" in md and "link1" in md
+
+
+def test_hardware_estimates_present():
+    bom = build_bom(_arm(), robot_name="demo")
+    assert bom.get("hardware_estimates")
+    assert bom["hardware_estimates"][0]["qty_hint"] >= 2

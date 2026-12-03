@@ -25,6 +25,18 @@ jobs:
         run: python -c "import ast; ast.parse(open('server.py').read())"
       - name: Unit tests
         run: pytest -q tests/
+      - name: BOM smoke
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from scripts.bom_fabricator import build_bom
+          topo = json.loads(Path("assets/templates/articulated_arm.json").read_text())["links"]
+          bom = build_bom(topo, robot_name="ci")
+          assert bom["part_count"] >= 1
+          assert "hardware_estimates" in bom
+          print("bom ok", bom["total_mass_kg"], "kg")
+          PY
       - name: Equivalence gate
         run: |
           python - <<'PY'

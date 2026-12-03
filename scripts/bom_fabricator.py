@@ -168,9 +168,37 @@ def build_bom(
             "notes": meta.get("notes") or "",
         })
 
+    hardware = []
+    if joint_count:
+        hardware.append({
+            "item": "Deep-groove ball bearings (pair per revolute joint)",
+            "qty_hint": joint_count * 2,
+            "note": "Size to shaft; verify radial/axial load — placeholder count only",
+        })
+        hardware.append({
+            "item": "Shaft / shoulder screws for joint axes",
+            "qty_hint": joint_count,
+            "note": "Match bearing ID and link design",
+        })
+        hardware.append({
+            "item": "M5–M6 socket head screws + locknuts (structural)",
+            "qty_hint": max(joint_count * 8, 16),
+            "note": "Budget fasteners; refine in detailed design",
+        })
+        hardware.append({
+            "item": "Cable carriers / wire harness allowance",
+            "qty_hint": 1,
+            "note": "Not modeled in topology — plan early for moving joints",
+        })
+        hardware.append({
+            "item": "Motor controllers / PSU (system level)",
+            "qty_hint": 1,
+            "note": "Outside link BOM — size to actuator set",
+        })
+
     return {
-        "vortexa_bom": "1.0",
-        "version": "3.9.0",
+        "vortexa_bom": "1.1",
+        "version": "3.9.3",
         "robot_name": robot_name,
         "disclaimer": catalog.get("disclaimer")
         or "Estimates only — verify with datasheets before physical build.",
@@ -179,12 +207,13 @@ def build_bom(
         "total_mass_kg": round(total_mass, 4),
         "items": items,
         "materials_buy_list": buy,
+        "hardware_estimates": hardware,
         "fastener_hints": list(catalog.get("fastener_hints") or []),
         "warnings": warnings,
         "know_before_you_build": [
             "Every moving joint needs an actuator sized for real torque, not only the model effort field.",
             "Cylinder geometry is a stand-in — real links may be tubes, boxes, or machined pockets.",
-            "Add bearings, shafts, fasteners, wire, and controllers — they are not auto-BOM'd yet.",
+            "Hardware_estimates are count heuristics — not a purchasing spec.",
             "Validate reach, payload, and tipping on the real mass budget before cutting metal.",
         ],
     }
@@ -253,6 +282,10 @@ def bom_markdown(bom: Dict[str, Any]) -> str:
             f"- **{b['material_name']}** (~{b['total_mass_kg']} kg) — forms: "
             f"{', '.join(b.get('forms') or [])}"
         )
+    if bom.get("hardware_estimates"):
+        lines += ["", "## Hardware estimates (heuristic)", ""]
+        for h in bom["hardware_estimates"]:
+            lines.append(f"- **{h.get('item')}** × {h.get('qty_hint')} — {h.get('note','')}")
     lines += ["", "## Know before you build", ""]
     for k in bom.get("know_before_you_build") or []:
         lines.append(f"- {k}")

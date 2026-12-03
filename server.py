@@ -696,6 +696,26 @@ async def handle_client(websocket):
                         "path": str(pack_dir),
                     }
 
+                
+                elif action == "assign_material":
+                    topology = list(data.get("topology") or [])
+                    idx = data.get("index")
+                    mat = data.get("material") or data.get("material_id") or "aluminum"
+                    if idx is None or not isinstance(idx, int) or idx < 0 or idx >= len(topology):
+                        response = {"status": "error", "action": "assign_material",
+                                    "message": "Valid link index required"}
+                    else:
+                        topology[idx] = dict(topology[idx])
+                        topology[idx]["material"] = str(mat)
+                        response = {
+                            "status": "success",
+                            "action": "assign_material",
+                            "index": idx,
+                            "material": topology[idx]["material"],
+                            "topology": topology,
+                            "message": f"Link {idx} material → {mat}",
+                        }
+
                 elif action == "bom":
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
                     robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
