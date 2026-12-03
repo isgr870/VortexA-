@@ -27,6 +27,7 @@ from scripts.kinematics_engine import KinematicsEngine
 from scripts.rigidbody_dynamics import RigidBodyDynamics
 from scripts.urdf_generator_api import generate_urdf, generate_urdf_with_report
 from scripts.equivalence import run_equivalence
+from scripts.bom_fabricator import build_bom, fabrication_brief, bom_markdown, load_materials_catalog
 from scripts.pybullet_sim import generate_pybullet_script
 from scripts.ros2_export import generate_ros2_package
 from scripts.mjcf_export import generate_mjcf
@@ -676,6 +677,40 @@ async def handle_client(websocket):
 
                 
                 
+                
+                elif action == "bom":
+                    topology = data.get("topology") or load_template("articulated_arm")["links"]
+                    robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
+                    bom = build_bom(topology, robot_name=robot_name)
+                    md = bom_markdown(bom)
+                    out = resolve_under(URDF_DIR, f"{robot_name}.bom.md")
+                    out.write_text(md, encoding="utf-8")
+                    response = {
+                        "status": "success",
+                        "action": "bom",
+                        "bom": bom,
+                        "markdown": md,
+                        "path": str(out),
+                    }
+
+                elif action == "fabrication_brief":
+                    topology = data.get("topology") or load_template("articulated_arm")["links"]
+                    robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
+                    brief = fabrication_brief(topology, robot_name=robot_name)
+                    response = {
+                        "status": "success",
+                        "action": "fabrication_brief",
+                        **brief,
+                    }
+
+                elif action == "materials_catalog":
+                    cat = load_materials_catalog()
+                    response = {
+                        "status": "success",
+                        "action": "materials_catalog",
+                        **cat,
+                    }
+
                 elif action == "equivalence":
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
                     robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
