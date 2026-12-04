@@ -1,7 +1,7 @@
 # Vortexa Studio — Product brief
 
-## One line
-Offline robot **design and export** studio: sketch kinematics, validate structure, ship URDF / ROS 2 / MuJoCo / USD.
+## One line (v3.9.x)
+Offline robot **design, integrity, and release** studio: sketch kinematics, validate structure, export with evidence, BOM/fabrication brief, release pack.
 
 ## Who it is for
 - Students and labs teaching robot modeling without heavy installs
@@ -12,6 +12,10 @@ Offline robot **design and export** studio: sketch kinematics, validate structur
 | Capability | Status |
 |------------|--------|
 | Blueprint library (arms, humanoid, hexapod, rover, quadrotor) | Yes |
+| Canonical validate + export evidence reports | Yes |
+| Equivalence (mass / limits / FK samples) | Yes (bounded invariants) |
+| Materials + BOM + fabrication brief | Yes (estimates) |
+| Release pack (manifest + artifacts) | Yes |
 | 3D view + joint control + position IK | Yes |
 | Structural health scoring | Heuristic — **not** simulator import verification |
 | Export target “readiness” labels | Structural completeness only (`compatibility_verification: not_tested`) |

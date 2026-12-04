@@ -1,13 +1,10 @@
 # Changelog
 
+## 3.9.4 — 2026-12-04
+- **Security:** rate limiter fail-closed on TypeError (no silent bypass)
+- Public mode: block bom / fabrication_brief / assign_material on hosted demo
+- **Docs:** README, PRODUCT, SUPPORT_MATRIX aligned to 3.9.x integrity + BOM + release pack
+
 ## 3.9.3 — 2026-12-03
-- BOM hardware_estimates (bearings, shafts, fasteners, harness, PSU heuristics)
-- WS action `assign_material`
-- CI BOM smoke
-
-## 3.9.2 — 2026-12-03
-- Per-part material assign in UI + texup PATH sync
-
-## 3.9.1 — 2026-12-03
-- Release pack + milestones
+- BOM hardware estimates + assign_material + CI BOM smoke
 

@@ -1,6 +1,6 @@
 # VortexA Support Matrix
 
-**Product version:** 3.8.0  
+**Product version:** 3.9.3  
 **Matrix version:** 0.1  
 **Rule:** Only rows marked **Supported** may be marketed without qualification.
 

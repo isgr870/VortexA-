@@ -2,12 +2,12 @@
 
 [![CI](https://github.com/isgr870/VortexA-/actions/workflows/ci.yml/badge.svg)](https://github.com/isgr870/VortexA-/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-3.7.0-informational)](VERSION)
+[![Version](https://img.shields.io/badge/version-3.9.3-informational)](VERSION)
 [![Release](https://img.shields.io/github/v/release/isgr870/VortexA-?sort=semver)](https://github.com/isgr870/VortexA-/releases)
 
 **Offline-first workspace for designing, validating, and exporting robots — on phone, desktop, and web.**
 
-Author manipulators, mobile bases, and research platforms → check structure → export **URDF · ROS 2 · MuJoCo · USD**.
+Author manipulators, mobile bases, and research platforms → validate structure → export **URDF · ROS 2 · MuJoCo · USD** with evidence reports → BOM / release pack for handoff.
 
 > Honest scope: a **design & export studio**, not a certified physics simulator or hardware controller.
 
@@ -20,6 +20,7 @@ Author manipulators, mobile bases, and research platforms → check structure �
 | Skip heavy installs to start modeling | Templates + 3D joints in minutes |
 | Hand off to real toolchains | URDF / ROS 2 / MJCF / USD exports |
 | Trust the repo | CI, security policy, protected `main` |
+| Evidence before handoff | Equivalence checks, export reports, release pack + BOM |
 
 ## Downloads
 | Platform | Get it |

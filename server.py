@@ -90,7 +90,7 @@ def _rate_ok(ws) -> bool:
         _BUCKETS[ws] = (tokens - 1 if ok else tokens, now)
         return ok
     except TypeError:
-        return True
+        return False
 
 
 TEMPLATES_DIR = ROOT / "assets" / "templates"
