@@ -233,7 +233,7 @@
   <div id="welcome" style="display:none;">
     <div class="panel">
       <h2>Welcome to Vortexa Studio</h2>
-      <p>Design any robot offline — arms, rovers, humanoids, drones. Validate for sim, export to URDF / ROS 2 / MuJoCo / USD (Isaac).</p>
+      <p>Design any robot offline — arms, rovers, humanoids, drones. Validate structure, export URDF / ROS 2 / MJCF / USD with evidence reports.</p>
       <div class="actions">
         <button class="tb-btn primary" id="welcome-example">Open example</button>
         <button class="tb-btn" id="welcome-blank">Start blank</button>
@@ -243,7 +243,7 @@
   </div>
 
   <div id="topbar">
-    <div class="brand">Vortexa <em>Studio</em> <small>v3.10.0</small></div>
+    <div class="brand">Vortexa <em>Studio</em> <small>v3.10.1</small></div>
     <div class="spacer"></div>
     <div id="conn-pill" class="pill off">Offline</div>
   </div>
@@ -518,7 +518,7 @@
           </div>
         </div>
         <div class="section-title">Sim-Ready Health</div>
-        <div id="health-report" class="health-box">Run <b>Validate</b> to score this robot for Gazebo / MuJoCo / Isaac.</div>
+        <div id="health-report" class="health-box">Run <b>Validate</b> for a <b>structural</b> score (not external sim certification).</div>
         <button class="tb-btn" id="btn-enrich" style="width:100%;margin-top:8px;">Auto-fill mass · inertia · limits</button>
         <div class="section-title">Scene objects</div>
         <p class="sel-hint">Add simple obstacles for reach context (table / box).</p>
@@ -565,8 +565,11 @@
       }
       console.log('[Vortexa]', headline, sub||'');
     }
+    window.__VORTEXA_TOKEN = window.__VORTEXA_TOKEN || sessionStorage.getItem('vortexa_token') || '';
     function send(obj){
       if(ws && ws.readyState === 1){
+        obj = obj || {};
+        if(window.__VORTEXA_TOKEN && !obj.token){ obj.token = window.__VORTEXA_TOKEN; }
         ws.send(JSON.stringify(obj));
         console.log('[Vortexa] send', obj.action);
         return true;
@@ -585,6 +588,10 @@
         pillSet('Connected', true);
         console.log('[VortexaCore] open', url);
         send({action:'health'});
+        send({action:'session'});
+        fetch('/config/session.json').then(function(r){return r.ok?r.json():null;}).then(function(j){
+          if(j && j.token){ window.__VORTEXA_TOKEN=j.token; try{sessionStorage.setItem('vortexa_token', j.token);}catch(e){} }
+        }).catch(function(){});
         setTimeout(function(){
           if(!topology.length && !didAutoLoad){
             didAutoLoad = true;
@@ -619,20 +626,38 @@
           }
           if(window._vortexaRedrawJoints) try{ window._vortexaRedrawJoints(); }catch(e){}
         }
+        if(data.action === 'session' && data.token){
+          window.__VORTEXA_TOKEN = data.token;
+          try{ sessionStorage.setItem('vortexa_token', data.token); }catch(e){}
+        }
         if(data.action === 'health' && data.status === 'success'){
-          showStatus('Vortexa online', 'v'+(data.version||'')+' · tap a blueprint', 'success');
+          showStatus('Vortexa online', 'v'+(data.version||'')+' · auth '+(window.__VORTEXA_TOKEN?'ok':'pending'), 'success');
+          if(!window.__VORTEXA_TOKEN) send({action:'session'});
         }
         if(data.action === 'validate_robot' && data.report){
           const r = data.report;
           const el = $('health-report');
           if(el){
             el.innerHTML = '<div class="grade">'+(r.grade||'?')+' <span style="font-size:14px">'+(r.score||0)+'/100</span></div>'+
-              '<div>'+(r.summary||'')+'</div><div><b>Ready:</b> '+((r.ready_for||[]).join(' · ')||'—')+'</div>';
+              '<div>'+(r.summary||'')+'</div><div><b>Structural export targets:</b> '+((r.ready_for||[]).join(' · ')||'—')+'</div>';
           }
           showStatus('Health '+(r.grade||''), r.summary||'', r.score>=70?'success':'warn');
         }
+        if(data.status === 'error' && data.message && data.message.indexOf('Unauthorized')>=0){
+          showStatus('Auth needed', 'Refreshing session…', 'warn');
+          send({action:'session'});
+          fetch('/config/session.json').then(function(r){return r.ok?r.json():null;}).then(function(j){
+            if(j&&j.token){ window.__VORTEXA_TOKEN=j.token; sessionStorage.setItem('vortexa_token', j.token); }
+          }).catch(function(){});
+        }
         if(data.action === 'compile_urdf' && data.status === 'success'){
           showStatus('URDF exported', data.message || data.path || 'OK', 'success');
+        }
+        if(data.action === 'fabrication_brief' && data.status === 'success'){
+          showStatus('BOM / Build brief', (data.summary&&(data.summary.parts+' parts · ~'+data.summary.estimated_structure_mass_kg+' kg'))||'OK', 'success');
+        }
+        if(data.action === 'release_pack' && (data.status === 'success' || data.status === 'partial')){
+          showStatus('Release pack', data.path || 'written', 'success');
         }
         if(data.action === 'export_ros2' && data.status === 'success'){
           showStatus('ROS 2 package', data.message || data.path || 'OK', 'success');
@@ -767,7 +792,11 @@
       bind('btn-mjcf', function(){ if(!needRobot()) return; send({action:'export_mjcf', topology:topology, robot_name:'vortexa_robot'}); });
       bind('btn-usd', function(){ if(!needRobot()) return; send({action:'export_usd', topology:topology, robot_name:'vortexa_robot'}); });
       bind('btn-validate', function(){ if(!needRobot()) return; send({action:'validate_robot', topology:topology, robot_name:currentTemplateId||'custom'}); showTab('status'); });
-      bind('btn-health', function(){ send({action:'health'}); showTab('status'); });
+      bind('btn-health', function(){ send({action:'health'});
+        send({action:'session'});
+        fetch('/config/session.json').then(function(r){return r.ok?r.json():null;}).then(function(j){
+          if(j && j.token){ window.__VORTEXA_TOKEN=j.token; try{sessionStorage.setItem('vortexa_token', j.token);}catch(e){} }
+        }).catch(function(){}); showTab('status'); });
       bind('btn-enrich', function(){ if(!needRobot()) return; send({action:'enrich_physics', topology:topology}); });
       bind('btn-save-project', function(){
         if(!needRobot()) return;
@@ -1786,7 +1815,7 @@
           break;
         case 'compile_urdf':
           showStatus('Robot exported successfully',
-            'Your robot file is ready for Gazebo, Isaac Sim, or manufacturing.', 'success');
+            'Structural export OK — verify in your target toolchain; not auto-certified.', 'success');
           break;
 
         case 'command': {
@@ -2021,6 +2050,8 @@
       };
     }
     function send(obj) {
+      obj = obj || {};
+      if (window.__VORTEXA_TOKEN && !obj.token) obj.token = window.__VORTEXA_TOKEN;
       if (window.VortexaCore && window.VortexaCore.send) {
         return window.VortexaCore.send(obj);
       }
@@ -2420,7 +2451,7 @@
     const _prevHandle = typeof handleServerMessage === 'function' ? handleServerMessage : null;
 
 
-    // ===== TexaKit parts library + workspaces (v3.10.0) =====
+    // ===== TexaKit parts library + workspaces (v3.10.1) =====
     const PARTS_FALLBACK = {"version": "3.1", "description": "TexaKit parts \u2014 everything to build a robot from scratch", "categories": {"structure": {"label": "Structure", "parts": [{"id": "base_plate", "name": "Base Plate", "kind": "base", "type": "fixed", "length": 0.12, "radius": 0.1, "mass": 2.5, "icon": "#"}, {"id": "link_tube", "name": "Tube Link", "kind": "link", "type": "revolute", "length": 0.3, "radius": 0.035, "mass": 0.8, "icon": "+"}, {"id": "link_box", "name": "Box Link", "kind": "link", "type": "revolute", "length": 0.2, "radius": 0.05, "mass": 1.0, "icon": "\u25a1"}, {"id": "spacer", "name": "Spacer", "kind": "link", "type": "fixed", "length": 0.05, "radius": 0.03, "mass": 0.15, "icon": "\u2013"}, {"id": "bracket_l", "name": "L-Bracket", "kind": "link", "type": "fixed", "length": 0.08, "radius": 0.025, "mass": 0.2, "icon": "\u2310"}, {"id": "chassis", "name": "Chassis Frame", "kind": "base", "type": "fixed", "length": 0.2, "radius": 0.15, "mass": 3.0, "icon": "\u25a6"}, {"id": "torso_shell", "name": "Torso Shell", "kind": "link", "type": "fixed", "length": 0.28, "radius": 0.12, "mass": 4.0, "icon": "O"}]}, "actuation": {"label": "Actuation", "parts": [{"id": "joint_rev", "name": "Revolute Joint", "kind": "joint", "type": "revolute", "axis": "z", "length": 0.08, "radius": 0.04, "mass": 0.4, "icon": "o"}, {"id": "joint_rev_y", "name": "Pitch Joint", "kind": "joint", "type": "revolute", "axis": "y", "length": 0.08, "radius": 0.04, "mass": 0.4, "icon": "\u21bb"}, {"id": "joint_rev_x", "name": "Roll Joint", "kind": "joint", "type": "revolute", "axis": "x", "length": 0.08, "radius": 0.04, "mass": 0.4, "icon": "\u27f3"}, {"id": "joint_prism", "name": "Prismatic Joint", "kind": "joint", "type": "prismatic", "axis": "z", "length": 0.15, "radius": 0.03, "mass": 0.5, "icon": "\u2195"}, {"id": "servo_std", "name": "Standard Servo", "kind": "joint", "type": "revolute", "axis": "z", "length": 0.06, "radius": 0.025, "mass": 0.12, "icon": "S"}, {"id": "motor_hub", "name": "Motor Hub", "kind": "joint", "type": "continuous", "axis": "z", "length": 0.05, "radius": 0.04, "mass": 0.3, "icon": "M"}, {"id": "gearbox", "name": "Gearbox", "kind": "link", "type": "fixed", "length": 0.07, "radius": 0.045, "mass": 0.6, "icon": "\u2699"}]}, "mobility": {"label": "Mobility", "parts": [{"id": "wheel_diff", "name": "Drive Wheel", "kind": "wheel", "type": "continuous", "axis": "y", "length": 0.04, "radius": 0.08, "mass": 0.5, "icon": "\u25ce"}, {"id": "wheel_omni", "name": "Omni Wheel", "kind": "wheel", "type": "continuous", "axis": "y", "length": 0.03, "radius": 0.06, "mass": 0.35, "icon": "\u25c9"}, {"id": "caster", "name": "Caster", "kind": "wheel", "type": "fixed", "length": 0.03, "radius": 0.03, "mass": 0.1, "icon": "\u00b0"}, {"id": "track_seg", "name": "Track Segment", "kind": "link", "type": "fixed", "length": 0.12, "radius": 0.04, "mass": 0.4, "icon": "\u2261"}, {"id": "leg_hip", "name": "Leg Hip", "kind": "joint", "type": "revolute", "axis": "z", "length": 0.08, "radius": 0.035, "mass": 0.35, "icon": "\u2227"}, {"id": "leg_knee", "name": "Leg Knee", "kind": "joint", "type": "revolute", "axis": "y", "length": 0.14, "radius": 0.03, "mass": 0.4, "icon": "\u2220"}, {"id": "prop_arm", "name": "Prop Arm", "kind": "link", "type": "fixed", "length": 0.22, "radius": 0.015, "mass": 0.08, "icon": "\u2013"}, {"id": "rotor_hub", "name": "Rotor Hub", "kind": "joint", "type": "continuous", "axis": "z", "length": 0.03, "radius": 0.025, "mass": 0.05, "icon": "\u2726"}]}, "sensing": {"label": "Sensing", "parts": [{"id": "imu_link", "name": "IMU", "kind": "sensor", "type": "fixed", "length": 0.03, "radius": 0.02, "mass": 0.02, "icon": "\u25ce", "sensor": "imu"}, {"id": "rgb_camera", "name": "RGB Camera", "kind": "sensor", "type": "fixed", "length": 0.04, "radius": 0.025, "mass": 0.08, "icon": "\u25a3", "sensor": "camera"}, {"id": "depth_camera", "name": "Depth Camera", "kind": "sensor", "type": "fixed", "length": 0.05, "radius": 0.03, "mass": 0.15, "icon": "\u25eb", "sensor": "depth"}, {"id": "lidar_2d", "name": "2D LiDAR", "kind": "sensor", "type": "fixed", "length": 0.04, "radius": 0.04, "mass": 0.2, "icon": "\u25cd", "sensor": "lidar"}, {"id": "force_torque", "name": "F/T Sensor", "kind": "sensor", "type": "fixed", "length": 0.03, "radius": 0.035, "mass": 0.12, "icon": "\u2696", "sensor": "ft"}, {"id": "encoder", "name": "Encoder", "kind": "sensor", "type": "fixed", "length": 0.02, "radius": 0.02, "mass": 0.03, "icon": "\u2300", "sensor": "encoder"}]}, "power": {"label": "Power & Compute", "parts": [{"id": "battery_pack", "name": "Battery Pack", "kind": "power", "type": "fixed", "length": 0.1, "radius": 0.05, "mass": 1.2, "icon": "\u25ae"}, {"id": "pdu", "name": "Power Dist.", "kind": "power", "type": "fixed", "length": 0.06, "radius": 0.04, "mass": 0.25, "icon": "\u26a1"}, {"id": "mcu_board", "name": "MCU Board", "kind": "compute", "type": "fixed", "length": 0.05, "radius": 0.04, "mass": 0.08, "icon": "\u29c9"}, {"id": "sbc", "name": "SBC (Pi/Jetson)", "kind": "compute", "type": "fixed", "length": 0.08, "radius": 0.05, "mass": 0.2, "icon": "\u25a3"}, {"id": "motor_driver", "name": "Motor Driver", "kind": "power", "type": "fixed", "length": 0.05, "radius": 0.03, "mass": 0.1, "icon": "\u25b7"}]}, "end_effectors": {"label": "End Effectors", "parts": [{"id": "parallel_gripper", "name": "Parallel Gripper", "kind": "gripper", "type": "revolute", "axis": "z", "length": 0.1, "radius": 0.04, "mass": 0.35, "icon": "[]"}, {"id": "vacuum_cup", "name": "Vacuum Cup", "kind": "gripper", "type": "fixed", "length": 0.06, "radius": 0.04, "mass": 0.15, "icon": "\u222a"}, {"id": "tool_flange", "name": "Tool Flange", "kind": "flange", "type": "fixed", "length": 0.04, "radius": 0.045, "mass": 0.2, "icon": "\u2299"}, {"id": "suction_array", "name": "Suction Array", "kind": "gripper", "type": "fixed", "length": 0.08, "radius": 0.06, "mass": 0.4, "icon": "\u2237"}, {"id": "magnetic_ee", "name": "Magnetic EE", "kind": "gripper", "type": "fixed", "length": 0.05, "radius": 0.04, "mass": 0.25, "icon": "\u78c1"}, {"id": "welding_torch", "name": "Weld Torch", "kind": "tool", "type": "fixed", "length": 0.18, "radius": 0.025, "mass": 0.5, "icon": "T"}]}}, "materials": [{"id": "aluminum", "name": "Aluminum", "density": 2700, "color": "#9ca3af"}, {"id": "carbon", "name": "Carbon Fiber", "density": 1600, "color": "#1f2937"}, {"id": "titanium", "name": "Titanium", "density": 4500, "color": "#94a3b8"}, {"id": "plastic", "name": "Engineering Plastic", "density": 1400, "color": "#f59e0b"}, {"id": "steel", "name": "Steel", "density": 7850, "color": "#6b7280"}, {"id": "abs", "name": "ABS", "density": 1050, "color": "#38bdf8"}]};
 
     function loadPartsCatalog() {
@@ -2744,7 +2775,7 @@
     loadPartsCatalog();
 
 
-    // ===== v3.10.0 — validate, projects, scene, mesh, first-run, dual-arm =====
+    // ===== v3.10.1 — validate, projects, scene, mesh, first-run, dual-arm =====
     let sceneObjects = [];
     let sceneGroup = null;
 
@@ -2800,7 +2831,7 @@
       const ready = (report.ready_for || []).join(' · ') || 'Fix issues first';
       el.innerHTML = '<div class="grade">' + (report.grade || '?') + ' <span style="font-size:14px;color:var(--muted)">' + (report.score || 0) + '/100</span></div>'
         + '<div style="margin:6px 0;color:var(--muted)">' + (report.summary || '') + '</div>'
-        + '<div style="margin-bottom:6px"><b>Ready:</b> ' + ready + '</div>'
+        + '<div style="margin-bottom:6px"><b>Structural export targets:</b> ' + ready + '</div>'
         + issues + warns;
     }
 

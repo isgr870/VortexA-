@@ -1,6 +1,6 @@
 """
 Vortexa Studio — sim-ready health validator.
-Scores a robot topology for Gazebo / MuJoCo / Isaac readiness.
+Scores structural completeness for export. Not external simulator certification.
 """
 from __future__ import annotations
 from typing import Any, Dict, List, Sequence
@@ -163,9 +163,9 @@ def validate_robot(topology: Sequence[Dict[str, Any]], robot_name: str = "robot"
         ready.append("URDF")
         ready.append("ROS 2")
     if score >= 70:
-        ready.append("MuJoCo")
+        ready.append("MJCF structural export")
     if score >= 75:
-        ready.append("Isaac / USD")
+        ready.append("USD structural export")
 
     summary = f"Grade {grade} ({score}/100) · {len(issues)} issues · {len(warnings)} warnings · {len(topology)} parts · {len(movable)} DoF"
     return {

@@ -134,6 +134,18 @@ async def handle_client(websocket):
             await websocket.close(code=1008, reason="origin not allowed")
             return
     logger.info("Client connected: %s origin=%s", client, origin)
+    # Local UI bootstrap: session token only when not public demo
+    if not PUBLIC_MODE and SESSION_TOKEN:
+        try:
+            await websocket.send(json.dumps({
+                "status": "success",
+                "action": "session",
+                "token": SESSION_TOKEN,
+                "version": APP_VERSION,
+                "auth_required": True,
+            }))
+        except Exception:
+            pass
 
     try:
         async for raw in websocket:
@@ -799,6 +811,16 @@ async def handle_client(websocket):
                         "status": "success" if report.get("structural_ok") else "error",
                         "action": "canonical_validate",
                         **report,
+                    }
+
+                elif action == "session":
+                    response = {
+                        "status": "success",
+                        "action": "session",
+                        "token": (SESSION_TOKEN if not PUBLIC_MODE else ""),
+                        "version": APP_VERSION,
+                        "auth_required": bool(SESSION_TOKEN) and not PUBLIC_MODE,
+                        "public_mode": PUBLIC_MODE,
                     }
 
                 elif action == "health":
