@@ -36,7 +36,10 @@ from scripts.usd_export import export_usd, export_usd_with_report
 from scripts.canonical_model import validate_canonical_topology, build_export_skeleton
 from scripts.health_validator import validate_robot, enrich_inertia
 from scripts.urdf_import import parse_urdf
-from scripts.security import safe_name, safe_template_name, resolve_under
+from scripts.security import (
+    safe_name, safe_template_name, resolve_under,
+    RateLimiter, origin_allowed, public_action_blocked, DEFAULT_PUBLIC_BLOCKED,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -71,26 +74,13 @@ import time as _time
 import weakref as _weakref
 
 PUBLIC_MODE = os.environ.get("VORTEXA_PUBLIC", "").strip().lower() in ("1", "true", "yes")
-PUBLIC_BLOCKED = {
-    "save_project", "load_project", "list_projects",
-    "motion_save", "motion_list", "import_urdf",
-    "export_ros2", "export_mjcf", "export_usd", "release_pack",
-    "export_trajectory", "export_trajectory_csv",
-}
+PUBLIC_BLOCKED = set(DEFAULT_PUBLIC_BLOCKED)
 RATE_PER_SEC = float(os.environ.get("VORTEXA_RATE_PER_SEC", "5"))
 RATE_BURST = float(os.environ.get("VORTEXA_RATE_BURST", "10"))
-_BUCKETS = _weakref.WeakKeyDictionary()
+_RATE = RateLimiter(RATE_PER_SEC, RATE_BURST)
 
 def _rate_ok(ws) -> bool:
-    now = _time.monotonic()
-    try:
-        tokens, last = _BUCKETS.get(ws, (RATE_BURST, now))
-        tokens = min(RATE_BURST, tokens + (now - last) * RATE_PER_SEC)
-        ok = tokens >= 1
-        _BUCKETS[ws] = (tokens - 1 if ok else tokens, now)
-        return ok
-    except TypeError:
-        return False
+    return _RATE.allow(ws)
 
 
 TEMPLATES_DIR = ROOT / "assets" / "templates"

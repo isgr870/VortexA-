@@ -1,10 +1,18 @@
 # Changelog
 
-## 3.9.4 — 2026-12-04
-- **Security:** rate limiter fail-closed on TypeError (no silent bypass)
-- Public mode: block bom / fabrication_brief / assign_material on hosted demo
-- **Docs:** README, PRODUCT, SUPPORT_MATRIX aligned to 3.9.x integrity + BOM + release pack
+## 3.10.0 — 2026-12-04
+### A — Public security
+- `RateLimiter` fail-closed; unit tests for origin, public blocklist, burst
+- `public_action_blocked` / `origin_allowed` helpers
 
-## 3.9.3 — 2026-12-03
-- BOM hardware estimates + assign_material + CI BOM smoke
+### B — URDF interop oracle
+- `scripts/urdf_oracle.py` structural XML checks (links/joints/parent-child)
+- CI gate on articulated_arm export
+
+### C — Material provenance
+- Units, methodology, assumptions, source_class on physical materials catalog
+- BOM carries materials_provenance
+
+### D — Release artifacts
+- Tag release workflow builds Win/Linux/macOS zips and attaches to GitHub Release
 

@@ -37,6 +37,21 @@ jobs:
           assert "hardware_estimates" in bom
           print("bom ok", bom["total_mass_kg"], "kg")
           PY
+      - name: URDF oracle
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from scripts.urdf_generator_api import generate_urdf_with_report
+          from scripts.urdf_oracle import check_urdf_xml
+          topo = json.loads(Path("assets/templates/articulated_arm.json").read_text())["links"]
+          xml, _ = generate_urdf_with_report(topo, robot_name="ci")
+          r = check_urdf_xml(xml)
+          assert r["ok"], r
+          print("oracle ok", r["stats"])
+          PY
+      - name: Public security unit tests
+        run: pytest -q tests/test_public_security.py tests/test_security.py
       - name: Equivalence gate
         run: |
           python - <<'PY'

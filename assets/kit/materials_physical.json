@@ -1,6 +1,6 @@
 {
-  "version": "3.9.0",
-  "description": "Physical materials for design-time mass, stiffness cues, and fabrication briefing. Properties are typical handbook ranges — not certified for structural design.",
+  "version": "3.10.0",
+  "description": "Physical materials for design-time mass, stiffness cues, and fabrication briefing. Properties are typical handbook ranges \u2014 not certified for structural design.",
   "disclaimer": "Not a substitute for professional mechanical design, FEA, or supplier datasheets. Verify all values before physical build.",
   "materials": [
     {
@@ -11,10 +11,22 @@
       "youngs_modulus_gpa": 69,
       "yield_mpa": 276,
       "color": "#9ca3af",
-      "forms": ["tube", "plate", "bar", "extrusion"],
-      "typical_use": "Arms, frames, mounts — light, machinable, corrosion resistant",
-      "fabrication": ["CNC mill", "lathe", "waterjet", "TIG weld (with care)"],
-      "notes": "Common hobby/pro lab stock. Anodize optional."
+      "forms": [
+        "tube",
+        "plate",
+        "bar",
+        "extrusion"
+      ],
+      "typical_use": "Arms, frames, mounts \u2014 light, machinable, corrosion resistant",
+      "fabrication": [
+        "CNC mill",
+        "lathe",
+        "waterjet",
+        "TIG weld (with care)"
+      ],
+      "notes": "Common hobby/pro lab stock. Anodize optional.",
+      "property_basis": "typical_range",
+      "source_class": "ASM Handbook style ranges for engineering alloys"
     },
     {
       "id": "aluminum_7075",
@@ -24,10 +36,18 @@
       "youngs_modulus_gpa": 71,
       "yield_mpa": 503,
       "color": "#a8b0b8",
-      "forms": ["plate", "bar"],
+      "forms": [
+        "plate",
+        "bar"
+      ],
       "typical_use": "High-load links, base plates",
-      "fabrication": ["CNC mill", "lathe"],
-      "notes": "Stronger than 6061; less weld-friendly."
+      "fabrication": [
+        "CNC mill",
+        "lathe"
+      ],
+      "notes": "Stronger than 6061; less weld-friendly.",
+      "property_basis": "typical_range",
+      "source_class": "ASM Handbook style ranges for engineering alloys"
     },
     {
       "id": "steel_mild",
@@ -37,10 +57,21 @@
       "youngs_modulus_gpa": 200,
       "yield_mpa": 250,
       "color": "#6b7280",
-      "forms": ["tube", "plate", "angle", "bar"],
+      "forms": [
+        "tube",
+        "plate",
+        "angle",
+        "bar"
+      ],
       "typical_use": "Bases, heavy frames, fixtures",
-      "fabrication": ["MIG/TIG weld", "plasma cut", "drill"],
-      "notes": "Heavy; paint or plate against rust."
+      "fabrication": [
+        "MIG/TIG weld",
+        "plasma cut",
+        "drill"
+      ],
+      "notes": "Heavy; paint or plate against rust.",
+      "property_basis": "typical_range",
+      "source_class": "ASM Handbook style ranges for engineering alloys"
     },
     {
       "id": "steel_stainless_304",
@@ -50,10 +81,19 @@
       "youngs_modulus_gpa": 193,
       "yield_mpa": 215,
       "color": "#94a3b8",
-      "forms": ["tube", "plate", "sheet"],
+      "forms": [
+        "tube",
+        "plate",
+        "sheet"
+      ],
       "typical_use": "Corrosive or food-adjacent environments",
-      "fabrication": ["TIG weld", "laser cut"],
-      "notes": "Harder to machine than mild steel."
+      "fabrication": [
+        "TIG weld",
+        "laser cut"
+      ],
+      "notes": "Harder to machine than mild steel.",
+      "property_basis": "typical_range",
+      "source_class": "ASM Handbook style ranges for engineering alloys"
     },
     {
       "id": "titanium_grade5",
@@ -63,10 +103,18 @@
       "youngs_modulus_gpa": 114,
       "yield_mpa": 880,
       "color": "#94a3b8",
-      "forms": ["bar", "plate"],
+      "forms": [
+        "bar",
+        "plate"
+      ],
       "typical_use": "Aerospace-weight high-strength links",
-      "fabrication": ["CNC (special tooling)", "EDM"],
-      "notes": "Expensive; specialist machining."
+      "fabrication": [
+        "CNC (special tooling)",
+        "EDM"
+      ],
+      "notes": "Expensive; specialist machining.",
+      "property_basis": "typical_range",
+      "source_class": "ASM Handbook style ranges for engineering alloys"
     },
     {
       "id": "carbon_fiber_laminate",
@@ -76,10 +124,20 @@
       "youngs_modulus_gpa": 70,
       "yield_mpa": null,
       "color": "#1f2937",
-      "forms": ["tube", "plate", "sheet"],
+      "forms": [
+        "tube",
+        "plate",
+        "sheet"
+      ],
       "typical_use": "Ultra-light tubes and panels",
-      "fabrication": ["cut with abrasive", "bond with epoxy", "no conventional weld"],
-      "notes": "Anisotropic; orientation matters. Dust safety required."
+      "fabrication": [
+        "cut with abrasive",
+        "bond with epoxy",
+        "no conventional weld"
+      ],
+      "notes": "Anisotropic; orientation matters. Dust safety required.",
+      "property_basis": "typical_range",
+      "source_class": "Common FDM polymer datasheets (generic)"
     },
     {
       "id": "abs",
@@ -89,10 +147,19 @@
       "youngs_modulus_gpa": 2.3,
       "yield_mpa": 40,
       "color": "#38bdf8",
-      "forms": ["filament", "sheet", "machined block"],
+      "forms": [
+        "filament",
+        "sheet",
+        "machined block"
+      ],
       "typical_use": "Prototypes, covers, light fixtures",
-      "fabrication": ["FDM 3D print", "CNC"],
-      "notes": "Not for high continuous load at temperature."
+      "fabrication": [
+        "FDM 3D print",
+        "CNC"
+      ],
+      "notes": "Not for high continuous load at temperature.",
+      "property_basis": "typical_range",
+      "source_class": "Common FDM polymer datasheets (generic)"
     },
     {
       "id": "petg",
@@ -102,10 +169,17 @@
       "youngs_modulus_gpa": 2.1,
       "yield_mpa": 50,
       "color": "#2dd4bf",
-      "forms": ["filament", "sheet"],
+      "forms": [
+        "filament",
+        "sheet"
+      ],
       "typical_use": "Tougher printed parts, guards",
-      "fabrication": ["FDM 3D print"],
-      "notes": "Better layer adhesion than basic PLA for functional parts."
+      "fabrication": [
+        "FDM 3D print"
+      ],
+      "notes": "Better layer adhesion than basic PLA for functional parts.",
+      "property_basis": "typical_range",
+      "source_class": "Common FDM polymer datasheets (generic)"
     },
     {
       "id": "pla",
@@ -115,10 +189,16 @@
       "youngs_modulus_gpa": 3.5,
       "yield_mpa": 60,
       "color": "#a3e635",
-      "forms": ["filament"],
+      "forms": [
+        "filament"
+      ],
       "typical_use": "Form/fit prototypes only",
-      "fabrication": ["FDM 3D print"],
-      "notes": "Creeps under load; avoid structural joints."
+      "fabrication": [
+        "FDM 3D print"
+      ],
+      "notes": "Creeps under load; avoid structural joints.",
+      "property_basis": "typical_range",
+      "source_class": "Common FDM polymer datasheets (generic)"
     },
     {
       "id": "nylon_pa12",
@@ -128,10 +208,19 @@
       "youngs_modulus_gpa": 1.7,
       "yield_mpa": 45,
       "color": "#e2e8f0",
-      "forms": ["filament", "SLS powder", "bar"],
+      "forms": [
+        "filament",
+        "SLS powder",
+        "bar"
+      ],
       "typical_use": "Living hinges, light structural prints",
-      "fabrication": ["SLS", "FDM with dry filament"],
-      "notes": "Absorbs moisture — dimensionally sensitive."
+      "fabrication": [
+        "SLS",
+        "FDM with dry filament"
+      ],
+      "notes": "Absorbs moisture \u2014 dimensionally sensitive.",
+      "property_basis": "typical_range",
+      "source_class": "Common FDM polymer datasheets (generic)"
     },
     {
       "id": "pom_delrin",
@@ -141,10 +230,17 @@
       "youngs_modulus_gpa": 3.0,
       "yield_mpa": 70,
       "color": "#f8fafc",
-      "forms": ["bar", "sheet"],
+      "forms": [
+        "bar",
+        "sheet"
+      ],
       "typical_use": "Bushings, low-friction guides",
-      "fabrication": ["CNC lathe/mill"],
-      "notes": "Excellent machinability for plastics."
+      "fabrication": [
+        "CNC lathe/mill"
+      ],
+      "notes": "Excellent machinability for plastics.",
+      "property_basis": "typical_range",
+      "source_class": "Common FDM polymer datasheets (generic)"
     },
     {
       "id": "polycarbonate",
@@ -154,48 +250,77 @@
       "youngs_modulus_gpa": 2.4,
       "yield_mpa": 60,
       "color": "#7dd3fc",
-      "forms": ["sheet", "filament"],
+      "forms": [
+        "sheet",
+        "filament"
+      ],
       "typical_use": "Guards, clear covers",
-      "fabrication": ["laser (vented)", "CNC", "print"],
-      "notes": "Impact resistant; UV grades for outdoor."
+      "fabrication": [
+        "laser (vented)",
+        "CNC",
+        "print"
+      ],
+      "notes": "Impact resistant; UV grades for outdoor.",
+      "property_basis": "typical_range",
+      "source_class": "Common FDM polymer datasheets (generic)"
     }
   ],
   "actuator_hints": [
     {
       "id": "servo_hobby",
       "label": "Hobby servo (e.g. MG996R-class)",
-      "torque_nm_hint": "1–2",
+      "torque_nm_hint": "1\u20132",
       "use": "Light education arms, grippers"
     },
     {
       "id": "servo_bus",
       "label": "Bus servo / smart actuator",
-      "torque_nm_hint": "5–30",
+      "torque_nm_hint": "5\u201330",
       "use": "Multi-DoF arms, humanoid research"
     },
     {
       "id": "stepper_nema17",
       "label": "NEMA 17 stepper + driver",
-      "torque_nm_hint": "0.4–0.6",
+      "torque_nm_hint": "0.4\u20130.6",
       "use": "Prismatic axes, slow precise motion"
     },
     {
       "id": "stepper_nema23",
       "label": "NEMA 23 stepper + driver",
-      "torque_nm_hint": "1–3",
+      "torque_nm_hint": "1\u20133",
       "use": "Heavier axes, mobile bases"
     },
     {
       "id": "bldc_planetary",
       "label": "BLDC + planetary gearbox",
-      "torque_nm_hint": "10–100+",
+      "torque_nm_hint": "10\u2013100+",
       "use": "Industrial-style joints (requires controls)"
     }
   ],
   "fastener_hints": [
-    "M3–M4 for plastic and light aluminum brackets",
-    "M5–M6 for aluminum structural joints",
+    "M3\u2013M4 for plastic and light aluminum brackets",
+    "M5\u2013M6 for aluminum structural joints",
     "M8+ for steel bases and heavy fixtures",
     "Use threadlocker on vibrating joints; document torque if critical"
-  ]
+  ],
+  "units": {
+    "density": "kg/m^3",
+    "youngs_modulus": "GPa",
+    "yield_strength": "MPa"
+  },
+  "provenance": {
+    "methodology": "Typical handbook / manufacturer-range values for design-time estimation only.",
+    "not_a_datasheet": true,
+    "revision": "2026-12-04",
+    "assumptions": [
+      "Isotropic bulk properties unless noted (composites are orientation-dependent).",
+      "Yield for composites often not listed as a single number \u2014 treat as N/A.",
+      "Always verify against a current supplier datasheet before structural use."
+    ],
+    "reference_classes": [
+      "ASM Handbook style ranges for engineering alloys",
+      "Common FDM polymer datasheets (generic)",
+      "Vendor CF tube literature (generic laminate)"
+    ]
+  }
 }

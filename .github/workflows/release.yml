@@ -8,26 +8,70 @@ permissions:
   contents: write
 
 jobs:
-  release-note:
+  build-desktop:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: vortexa-linux
+          - os: windows-latest
+            artifact: vortexa-windows
+          - os: macos-latest
+            artifact: vortexa-macos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Build desktop entry (PyInstaller)
+        run: |
+          pyinstaller --noconfirm --clean --onefile \
+            --name VortexaStudio \
+            --hidden-import xml.etree \
+            --hidden-import xml.etree.ElementTree \
+            packaging/desktop_entry.py || pyinstaller --noconfirm --clean --onefile --name VortexaStudio packaging/desktop_entry.py
+        shell: bash
+      - name: Stage artifact
+        shell: bash
+        run: |
+          mkdir -p dist_upload
+          if [ -f dist/VortexaStudio ]; then cp dist/VortexaStudio dist_upload/; fi
+          if [ -f dist/VortexaStudio.exe ]; then cp dist/VortexaStudio.exe dist_upload/; fi
+          cp README.md LICENSE VERSION dist_upload/ 2>/dev/null || true
+          (cd dist_upload && zip -r "../${{ matrix.artifact }}-${{ github.ref_name }}.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}-${{ github.ref_name }}.zip
+
+  release:
+    needs: build-desktop
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Create GitHub Release
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Flatten zips
+        run: |
+          mkdir -p upload
+          find artifacts -name '*.zip' -exec cp {} upload/ \;
+          ls -la upload
+      - name: Create GitHub Release with desktop zips
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          files: upload/*
           body: |
             ## Vortexa Studio ${{ github.ref_name }}
 
-            ### Downloads
-            After **Build Desktop** / **Build Web** workflows finish on this tag, download artifacts from Actions,
-            or attach them to this release.
+            Desktop zips attached from CI (Windows / Linux / macOS).
+            Web/Termux: unzip source or use `./texup`.
 
-            | Package | Use |
-            |---------|-----|
-            | Windows zip | Extract → run `VortexaStudio.exe` |
-            | Linux zip | Extract → run `./VortexaStudio` |
-            | macOS zip | Extract → open app / run binary |
-            | Web PWA | Static UI (needs local bridge) |
-
-            Android APK is under active packaging (`packaging/MOBILE.md`).
+            Integrity features (equivalence, export reports, BOM, release pack) ship in source; desktop binary embeds the local bridge entrypoint.

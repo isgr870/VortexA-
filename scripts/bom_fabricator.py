@@ -200,6 +200,8 @@ def build_bom(
         "vortexa_bom": "1.1",
         "version": "3.9.3",
         "robot_name": robot_name,
+        "materials_provenance": catalog.get("provenance"),
+        "materials_units": catalog.get("units"),
         "disclaimer": catalog.get("disclaimer")
         or "Estimates only — verify with datasheets before physical build.",
         "part_count": len(items),
