@@ -45,7 +45,7 @@ jobs:
           if [ -f dist/VortexaStudio.exe ]; then cp dist/VortexaStudio.exe dist_upload/; fi
           cp README.md LICENSE VERSION dist_upload/ 2>/dev/null || true
           (cd dist_upload && zip -r "../${{ matrix.artifact }}-${{ github.ref_name }}.zip" .)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.artifact }}-${{ github.ref_name }}.zip
