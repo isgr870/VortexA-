@@ -30,8 +30,8 @@ from scripts.equivalence import run_equivalence
 from scripts.bom_fabricator import build_bom, fabrication_brief, bom_markdown, load_materials_catalog
 from scripts.release_pack import build_release_pack
 from scripts.pybullet_sim import generate_pybullet_script
-from scripts.ros2_export import generate_ros2_package
-from scripts.mjcf_export import generate_mjcf
+from scripts.ros2_export import generate_ros2_package, generate_ros2_package_with_report
+from scripts.mjcf_export import generate_mjcf, generate_mjcf_with_report
 from scripts.usd_export import export_usd, export_usd_with_report
 from scripts.canonical_model import validate_canonical_topology, build_export_skeleton
 from scripts.health_validator import validate_robot, enrich_inertia
@@ -173,6 +173,7 @@ async def handle_client(websocket):
                 "compile_urdf", "export_ros2", "export_mjcf", "export_usd",
                 "export_trajectory", "export_trajectory_csv", "save_project",
                 "load_project", "motion_save", "import_urdf", "export_pybullet",
+                "release_pack", "bom", "fabrication_brief", "assign_material",
             }
             # Fail-closed: protected actions always require session token (never skip when token exists).
             # VORTEXA_AUTH_REQUIRED=1 forces rejection if token somehow empty.

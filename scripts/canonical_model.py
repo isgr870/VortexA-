@@ -108,14 +108,26 @@ def topology_to_issues(topology: Sequence[Dict[str, Any]]) -> List[Dict[str, str
                         "message": f"{name}: inertia.{ik} is not finite.",
                     })
 
-    # parent references when present
+    # parent references: name or numeric index into topology
     name_set = set(names)
+    n = len(topology)
     for i, link in enumerate(topology):
         if not isinstance(link, dict):
             continue
         parent = link.get("parent")
         name = link.get("name") or f"link_{i}"
-        if parent and parent not in name_set and parent not in ("world", "base", ""):
+        if parent is None or parent == "" or parent in ("world", "base"):
+            continue
+        if isinstance(parent, int) or (isinstance(parent, str) and parent.isdigit()):
+            pi = int(parent)
+            if pi < 0 or pi >= n or pi == i:
+                issues.append({
+                    "level": "error",
+                    "code": "bad_parent_index",
+                    "message": f"{name}: parent index {pi} invalid.",
+                })
+            continue
+        if parent not in name_set:
             issues.append({
                 "level": "error",
                 "code": "missing_parent",
@@ -179,4 +191,59 @@ def build_export_skeleton(
         "unsupported": [],
         "warnings": [i["message"] for i in v["issues"] if i.get("level") == "warning"],
         "errors": [i["message"] for i in v["issues"] if i.get("level") == "error"],
+    }
+
+
+
+def resolve_robot_graph(
+    topology: Sequence[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """
+    Normalize a legacy topology list into one graph representation.
+    Parent may be name or index; output uses parent_name + parent_index.
+    All exporters/validators should prefer this resolved form.
+    """
+    links: List[Dict[str, Any]] = []
+    name_to_idx: Dict[str, int] = {}
+    for i, raw in enumerate(topology or []):
+        if not isinstance(raw, dict):
+            continue
+        link = dict(raw)
+        name = str(link.get("name") or f"link_{i}")
+        link["name"] = name
+        link["index"] = i
+        name_to_idx[name] = i
+        links.append(link)
+
+    edges = []
+    for i, link in enumerate(links):
+        parent = link.get("parent")
+        parent_index = None
+        parent_name = None
+        if parent is None or parent == "" or parent in ("world", "base"):
+            parent_name = "world"
+            parent_index = -1
+        elif isinstance(parent, int) or (isinstance(parent, str) and str(parent).isdigit()):
+            parent_index = int(parent)
+            if 0 <= parent_index < len(links):
+                parent_name = links[parent_index]["name"]
+            else:
+                parent_name = f"invalid:{parent_index}"
+        else:
+            parent_name = str(parent)
+            parent_index = name_to_idx.get(parent_name, -1)
+        link["parent_name"] = parent_name
+        link["parent_index"] = parent_index
+        edges.append({"child": link["name"], "parent": parent_name, "joint_type": link.get("type")})
+
+    issues = topology_to_issues(links)
+    errors = [x for x in issues if x.get("level") == "error"]
+    return {
+        "schema": SCHEMA_ID,
+        "schema_version": SCHEMA_VERSION,
+        "links": links,
+        "edges": edges,
+        "name_to_index": name_to_idx,
+        "structural_ok": len(errors) == 0 and len(links) > 0,
+        "issues": issues,
     }

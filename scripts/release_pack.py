@@ -4,6 +4,7 @@ Assemble a release evidence pack: model exports + reports + BOM + equivalence.
 One folder a human (or CI) can archive as "what we shipped for this robot description."
 """
 from __future__ import annotations
+from pathlib import Path as _Path
 
 import json
 from pathlib import Path
@@ -15,6 +16,13 @@ from scripts.usd_export import export_usd_with_report
 from scripts.equivalence import run_equivalence
 from scripts.bom_fabricator import build_bom, bom_markdown, fabrication_brief
 from scripts.canonical_model import validate_canonical_topology
+
+
+def _app_version() -> str:
+    try:
+        return (_Path(__file__).resolve().parents[1] / "VERSION").read_text(encoding="utf-8").strip()
+    except Exception:
+        return "0.0.0"
 
 
 def build_release_pack(
@@ -69,7 +77,7 @@ def build_release_pack(
 
     manifest = {
         "vortexa_release_pack": "1.0",
-        "version": "3.9.1",
+        "version": _app_version(),
         "robot_name": name,
         "structural_ok": structural.get("structural_ok"),
         "equivalence_passed": eq.get("passed"),

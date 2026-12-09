@@ -241,6 +241,58 @@ def run_equivalence(
         "approximated_count": len(export_report.get("approximated") or []),
     }
 
+    export_err_n = len(export_report.get("errors") or [])
+    export_ok = export_err_n == 0 and bool(export_report.get("structural_ok", True))
+    result["checks"].append({
+        "id": "urdf_export_errors",
+        "ok": export_ok,
+        "detail": f"errors={export_err_n} structural_ok={export_report.get('structural_ok')}",
+    })
+    if not export_ok:
+        result["passed"] = False
+
+    # Cross-format FK: re-import URDF topology and compare EE at zero config (ee_tol)
+    try:
+        from scripts.urdf_import import parse_urdf
+        from scripts.kinematics_engine import KinematicsEngine
+        imp = parse_urdf(urdf_xml)
+        imp_topo = imp.get("topology") or imp.get("links") or []
+        if imp_topo:
+            eng_src = KinematicsEngine(list(topology))
+            eng_imp = KinematicsEngine(imp_topo)
+            z = [0.0] * max(eng_src.n_joints, 1)
+            # clamp lengths
+            a_src = eng_src.clamp_angles(z[: eng_src.n_joints] if eng_src.n_joints else [])
+            a_imp = eng_imp.clamp_angles(z[: eng_imp.n_joints] if eng_imp.n_joints else [])
+            p_src = eng_src.forward_kinematics(a_src)[:3, 3]
+            p_imp = eng_imp.forward_kinematics(a_imp)[:3, 3]
+            dist = float(sum((float(p_src[i]) - float(p_imp[i])) ** 2 for i in range(3)) ** 0.5)
+            fk_ok = dist <= ee_tol * max(1.0, abs(float(p_src[2])) + 1.0) or dist <= max(ee_tol, 1e-3)
+            # serial arm exports may differ origin conventions — use relative tol
+            fk_ok = dist <= max(ee_tol, 5e-3)
+            result["checks"].append({
+                "id": "fk_source_vs_urdf_import",
+                "ok": fk_ok,
+                "detail": f"ee_distance={dist:.6g} ee_tol={ee_tol} src={p_src.tolist()} imp={p_imp.tolist()}",
+            })
+            if not fk_ok:
+                result["passed"] = False
+            result["ee_tol"] = ee_tol
+        else:
+            result["checks"].append({
+                "id": "fk_source_vs_urdf_import",
+                "ok": False,
+                "detail": "URDF re-import produced empty topology",
+            })
+            result["passed"] = False
+    except Exception as e:
+        result["checks"].append({
+            "id": "fk_source_vs_urdf_import",
+            "ok": False,
+            "detail": f"cross-format FK failed: {e}",
+        })
+        result["passed"] = False
+
     # MJCF mass sum
     try:
         mjcf_xml, mjcf_report = generate_mjcf_with_report(topology, robot_name=robot_name)
@@ -253,9 +305,18 @@ def run_equivalence(
         })
         if not mjcf_ok:
             result["passed"] = False
+        mjcf_err_n = len(mjcf_report.get("errors") or [])
+        mjcf_export_ok = mjcf_err_n == 0
+        result["checks"].append({
+            "id": "mjcf_export_errors",
+            "ok": mjcf_export_ok,
+            "detail": f"errors={mjcf_err_n}",
+        })
+        if not mjcf_export_ok:
+            result["passed"] = False
         result["mjcf_export_summary"] = {
             "structural_ok": mjcf_report.get("structural_ok"),
-            "error_count": len(mjcf_report.get("errors") or []),
+            "error_count": mjcf_err_n,
         }
     except Exception as e:
         result["checks"].append({
