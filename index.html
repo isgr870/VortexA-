@@ -243,7 +243,7 @@
   </div>
 
   <div id="topbar">
-    <div class="brand">Vortexa <em>Studio</em> <small>v3.11.0</small></div>
+    <div class="brand">Vortexa <em>Studio</em> <small>v3.11.2</small></div>
     <div class="spacer"></div>
     <div id="conn-pill" class="pill off">Offline</div>
   </div>
@@ -517,7 +517,7 @@
             <div class="sub">Connected — pick a blueprint or build from scratch.</div>
           </div>
         </div>
-        <div class="section-title">Sim-Ready Health</div>
+        <div class="section-title">Structural Health</div>
         <div id="health-report" class="health-box">Run <b>Validate</b> for a <b>structural</b> score (not external sim certification).</div>
         <button class="tb-btn" id="btn-enrich" style="width:100%;margin-top:8px;">Auto-fill mass · inertia · limits</button>
         <div class="section-title">Scene objects</div>
@@ -803,7 +803,7 @@
         var name = prompt('Project name', currentTemplateId||'my_robot') || 'my_robot';
         send({action:'save_project', name:name, template:currentTemplateId, topology:topology, joint_angles:jointAngles, tcp:tcpOffset});
       });
-      bind('btn-examples', function(){ send({action:'list_projects'}); showTab('status'); });
+      bind('btn-examples', function(){ if(typeof openExamplesPicker==='function') openExamplesPicker(); else { showTab('status'); send({action:'list_projects'}); } });
       bind('btn-save', function(){
         try{ localStorage.setItem('vortexa_design', JSON.stringify({topology:topology, jointAngles:jointAngles, template:currentTemplateId})); showStatus('Saved', 'Local design snapshot', 'success'); }
         catch(e){ showStatus('Save failed', String(e), 'warn'); }
@@ -1964,7 +1964,11 @@
           jointAngles = new Array(nDoF).fill(0);
           if (nDoF >= 6) { jointAngles[1] = -0.6; jointAngles[2] = 1.0; }
           else if (nDoF === 3) { jointAngles[0] = 0.3; jointAngles[1] = -0.6; jointAngles[2] = 1.0; }
-          buildSliders(); buildLinkList(); buildRobotVisual(topology);
+          buildSliders(); buildLinkList();
+        if (typeof buildRobotVisual === "function") buildRobotVisual(topology);
+        else if (window.VortexaView && window.VortexaView.buildRobot) window.VortexaView.buildRobot(topology, jointAngles);
+        if (window.VortexaCore && window.VortexaCore.setTopology) try { window.VortexaCore.setTopology(topology); } catch(e) {}
+        if (window.VortexaCore && window.VortexaCore.setJoints) try { window.VortexaCore.setJoints(jointAngles); } catch(e) {}
           try { renderChainSelect(); } catch (e) { console.warn(e); }
           showStatus('Chain: ' + activeChain, 'Active chain highlighted. Other limbs shown dimmed. IK applies here.', 'success');
         }
@@ -2014,7 +2018,7 @@
         }
         if (data.action === 'export_usd') {
           showStatus('USD exported', data.message || data.path || 'USDA written.', 'success');
-
+        }
         if (data.action === 'validate_robot' && data.report) {
           renderHealthReport(data.report);
           const tab = document.querySelector('.dock-tab[data-tab="status"]');
@@ -2254,9 +2258,36 @@
       ch.onclick = () => {
         document.querySelectorAll('[data-ee]').forEach(c => c.classList.remove('active'));
         ch.classList.add('active');
-        showStatus('End effector selected',
-          ch.textContent.trim() + ' will be noted on next URDF / ROS 2 export (flange frame).',
-          'success');
+        var id = ch.dataset.ee || 'tool_flange';
+        var specs = {
+          parallel_gripper: {name:'parallel_gripper', type:'revolute', length:0.1, radius:0.04, mass:0.35, kind:'gripper'},
+          vacuum_cup: {name:'vacuum_cup', type:'fixed', length:0.06, radius:0.04, mass:0.15, kind:'gripper'},
+          tool_flange: {name:'tool_flange', type:'fixed', length:0.04, radius:0.045, mass:0.2, kind:'flange'},
+          camera_mount: {name:'camera_mount', type:'fixed', length:0.05, radius:0.03, mass:0.12, kind:'sensor'}
+        };
+        var s = specs[id] || specs.tool_flange;
+        var parentIdx = topology.length ? topology.length - 1 : 0;
+        if (selectedPartIdx >= 0) parentIdx = selectedPartIdx;
+        topology.push({
+          name: s.name + '_' + topology.length,
+          type: s.type,
+          axis: 'z',
+          length: s.length,
+          radius: s.radius,
+          mass: s.mass,
+          parent: parentIdx,
+          material: currentMat,
+          kind: s.kind,
+          limit: s.type === 'revolute' ? {lower:-0.8, upper:0.8, effort:20, velocity:1} : undefined
+        });
+        selectedPartIdx = topology.length - 1;
+        var nDoF = topology.filter(function(l){ return l.type !== 'fixed'; }).length;
+        while (jointAngles.length < nDoF) jointAngles.push(0);
+        if (typeof buildSliders==='function') buildSliders();
+        if (typeof buildLinkList==='function') buildLinkList();
+        if (typeof buildRobotVisual==='function') buildRobotVisual(topology);
+        else if (window.VortexaView && VortexaView.buildRobot) VortexaView.buildRobot(topology, jointAngles);
+        showStatus('End effector attached', s.name + ' on part #' + parentIdx, 'success');
       };
     });
 
@@ -2394,7 +2425,24 @@
         if (emptyState) emptyState.style.display = topology.length ? 'none' : '';
       });
       window.VortexaCore.onMessage(function(data) {
-        try { humanizeResponse(data); } catch (e) {}
+        try {
+          if (data.action === 'list_projects') {
+            renderProjectList(data);
+            showStatus('Examples / Projects', data.message || '', 'success');
+            var tab = document.querySelector('.dock-tab[data-tab="status"]');
+            if (tab) tab.click();
+            return;
+          }
+          if (data.action === 'load_project' && data.project) {
+            applyLoadedProject(data.project);
+            return;
+          }
+          if (data.action === 'load_project' && data.status === 'error') {
+            showStatus('Load failed', data.message || 'Project not found', 'warn');
+            return;
+          }
+          humanizeResponse(data);
+        } catch (e) { console.warn(e); }
       });
       // Initial topology if core already loaded
       const t0 = window.VortexaCore.getTopology();
@@ -2451,7 +2499,7 @@
     const _prevHandle = typeof handleServerMessage === 'function' ? handleServerMessage : null;
 
 
-    // ===== TexaKit parts library + workspaces (v3.11.0) =====
+    // ===== TexaKit parts library + workspaces (v3.11.2) =====
     const PARTS_FALLBACK = {"version": "3.1", "description": "TexaKit parts \u2014 everything to build a robot from scratch", "categories": {"structure": {"label": "Structure", "parts": [{"id": "base_plate", "name": "Base Plate", "kind": "base", "type": "fixed", "length": 0.12, "radius": 0.1, "mass": 2.5, "icon": "#"}, {"id": "link_tube", "name": "Tube Link", "kind": "link", "type": "revolute", "length": 0.3, "radius": 0.035, "mass": 0.8, "icon": "+"}, {"id": "link_box", "name": "Box Link", "kind": "link", "type": "revolute", "length": 0.2, "radius": 0.05, "mass": 1.0, "icon": "\u25a1"}, {"id": "spacer", "name": "Spacer", "kind": "link", "type": "fixed", "length": 0.05, "radius": 0.03, "mass": 0.15, "icon": "\u2013"}, {"id": "bracket_l", "name": "L-Bracket", "kind": "link", "type": "fixed", "length": 0.08, "radius": 0.025, "mass": 0.2, "icon": "\u2310"}, {"id": "chassis", "name": "Chassis Frame", "kind": "base", "type": "fixed", "length": 0.2, "radius": 0.15, "mass": 3.0, "icon": "\u25a6"}, {"id": "torso_shell", "name": "Torso Shell", "kind": "link", "type": "fixed", "length": 0.28, "radius": 0.12, "mass": 4.0, "icon": "O"}]}, "actuation": {"label": "Actuation", "parts": [{"id": "joint_rev", "name": "Revolute Joint", "kind": "joint", "type": "revolute", "axis": "z", "length": 0.08, "radius": 0.04, "mass": 0.4, "icon": "o"}, {"id": "joint_rev_y", "name": "Pitch Joint", "kind": "joint", "type": "revolute", "axis": "y", "length": 0.08, "radius": 0.04, "mass": 0.4, "icon": "\u21bb"}, {"id": "joint_rev_x", "name": "Roll Joint", "kind": "joint", "type": "revolute", "axis": "x", "length": 0.08, "radius": 0.04, "mass": 0.4, "icon": "\u27f3"}, {"id": "joint_prism", "name": "Prismatic Joint", "kind": "joint", "type": "prismatic", "axis": "z", "length": 0.15, "radius": 0.03, "mass": 0.5, "icon": "\u2195"}, {"id": "servo_std", "name": "Standard Servo", "kind": "joint", "type": "revolute", "axis": "z", "length": 0.06, "radius": 0.025, "mass": 0.12, "icon": "S"}, {"id": "motor_hub", "name": "Motor Hub", "kind": "joint", "type": "continuous", "axis": "z", "length": 0.05, "radius": 0.04, "mass": 0.3, "icon": "M"}, {"id": "gearbox", "name": "Gearbox", "kind": "link", "type": "fixed", "length": 0.07, "radius": 0.045, "mass": 0.6, "icon": "\u2699"}]}, "mobility": {"label": "Mobility", "parts": [{"id": "wheel_diff", "name": "Drive Wheel", "kind": "wheel", "type": "continuous", "axis": "y", "length": 0.04, "radius": 0.08, "mass": 0.5, "icon": "\u25ce"}, {"id": "wheel_omni", "name": "Omni Wheel", "kind": "wheel", "type": "continuous", "axis": "y", "length": 0.03, "radius": 0.06, "mass": 0.35, "icon": "\u25c9"}, {"id": "caster", "name": "Caster", "kind": "wheel", "type": "fixed", "length": 0.03, "radius": 0.03, "mass": 0.1, "icon": "\u00b0"}, {"id": "track_seg", "name": "Track Segment", "kind": "link", "type": "fixed", "length": 0.12, "radius": 0.04, "mass": 0.4, "icon": "\u2261"}, {"id": "leg_hip", "name": "Leg Hip", "kind": "joint", "type": "revolute", "axis": "z", "length": 0.08, "radius": 0.035, "mass": 0.35, "icon": "\u2227"}, {"id": "leg_knee", "name": "Leg Knee", "kind": "joint", "type": "revolute", "axis": "y", "length": 0.14, "radius": 0.03, "mass": 0.4, "icon": "\u2220"}, {"id": "prop_arm", "name": "Prop Arm", "kind": "link", "type": "fixed", "length": 0.22, "radius": 0.015, "mass": 0.08, "icon": "\u2013"}, {"id": "rotor_hub", "name": "Rotor Hub", "kind": "joint", "type": "continuous", "axis": "z", "length": 0.03, "radius": 0.025, "mass": 0.05, "icon": "\u2726"}]}, "sensing": {"label": "Sensing", "parts": [{"id": "imu_link", "name": "IMU", "kind": "sensor", "type": "fixed", "length": 0.03, "radius": 0.02, "mass": 0.02, "icon": "\u25ce", "sensor": "imu"}, {"id": "rgb_camera", "name": "RGB Camera", "kind": "sensor", "type": "fixed", "length": 0.04, "radius": 0.025, "mass": 0.08, "icon": "\u25a3", "sensor": "camera"}, {"id": "depth_camera", "name": "Depth Camera", "kind": "sensor", "type": "fixed", "length": 0.05, "radius": 0.03, "mass": 0.15, "icon": "\u25eb", "sensor": "depth"}, {"id": "lidar_2d", "name": "2D LiDAR", "kind": "sensor", "type": "fixed", "length": 0.04, "radius": 0.04, "mass": 0.2, "icon": "\u25cd", "sensor": "lidar"}, {"id": "force_torque", "name": "F/T Sensor", "kind": "sensor", "type": "fixed", "length": 0.03, "radius": 0.035, "mass": 0.12, "icon": "\u2696", "sensor": "ft"}, {"id": "encoder", "name": "Encoder", "kind": "sensor", "type": "fixed", "length": 0.02, "radius": 0.02, "mass": 0.03, "icon": "\u2300", "sensor": "encoder"}]}, "power": {"label": "Power & Compute", "parts": [{"id": "battery_pack", "name": "Battery Pack", "kind": "power", "type": "fixed", "length": 0.1, "radius": 0.05, "mass": 1.2, "icon": "\u25ae"}, {"id": "pdu", "name": "Power Dist.", "kind": "power", "type": "fixed", "length": 0.06, "radius": 0.04, "mass": 0.25, "icon": "\u26a1"}, {"id": "mcu_board", "name": "MCU Board", "kind": "compute", "type": "fixed", "length": 0.05, "radius": 0.04, "mass": 0.08, "icon": "\u29c9"}, {"id": "sbc", "name": "SBC (Pi/Jetson)", "kind": "compute", "type": "fixed", "length": 0.08, "radius": 0.05, "mass": 0.2, "icon": "\u25a3"}, {"id": "motor_driver", "name": "Motor Driver", "kind": "power", "type": "fixed", "length": 0.05, "radius": 0.03, "mass": 0.1, "icon": "\u25b7"}]}, "end_effectors": {"label": "End Effectors", "parts": [{"id": "parallel_gripper", "name": "Parallel Gripper", "kind": "gripper", "type": "revolute", "axis": "z", "length": 0.1, "radius": 0.04, "mass": 0.35, "icon": "[]"}, {"id": "vacuum_cup", "name": "Vacuum Cup", "kind": "gripper", "type": "fixed", "length": 0.06, "radius": 0.04, "mass": 0.15, "icon": "\u222a"}, {"id": "tool_flange", "name": "Tool Flange", "kind": "flange", "type": "fixed", "length": 0.04, "radius": 0.045, "mass": 0.2, "icon": "\u2299"}, {"id": "suction_array", "name": "Suction Array", "kind": "gripper", "type": "fixed", "length": 0.08, "radius": 0.06, "mass": 0.4, "icon": "\u2237"}, {"id": "magnetic_ee", "name": "Magnetic EE", "kind": "gripper", "type": "fixed", "length": 0.05, "radius": 0.04, "mass": 0.25, "icon": "\u78c1"}, {"id": "welding_torch", "name": "Weld Torch", "kind": "tool", "type": "fixed", "length": 0.18, "radius": 0.025, "mass": 0.5, "icon": "T"}]}}, "materials": [{"id": "aluminum", "name": "Aluminum", "density": 2700, "color": "#9ca3af"}, {"id": "carbon", "name": "Carbon Fiber", "density": 1600, "color": "#1f2937"}, {"id": "titanium", "name": "Titanium", "density": 4500, "color": "#94a3b8"}, {"id": "plastic", "name": "Engineering Plastic", "density": 1400, "color": "#f59e0b"}, {"id": "steel", "name": "Steel", "density": 7850, "color": "#6b7280"}, {"id": "abs", "name": "ABS", "density": 1050, "color": "#38bdf8"}]};
 
     function loadPartsCatalog() {
@@ -2775,7 +2823,7 @@
     loadPartsCatalog();
 
 
-    // ===== v3.11.0 — validate, projects, scene, mesh, first-run, dual-arm =====
+    // ===== v3.11.2 — validate, projects, scene, mesh, first-run, dual-arm =====
     let sceneObjects = [];
     let sceneGroup = null;
 
@@ -2857,20 +2905,53 @@
         motions: motionWaypoints || [],
       });
     };
-    (document.getElementById('btn-examples')||{}).onclick = () => {
-      send({ action: 'list_projects' });
-      // switch to status to show list
+    const BUNDLED_EXAMPLES = [
+      { name: '6-DoF Pick Cell', file: 'pick_cell_6dof.vortexa.json', template: 'articulated_arm' },
+      { name: 'Diff Rover Scout', file: 'diff_rover_scout.vortexa.json', template: 'differential_rover' },
+      { name: 'Dual-Arm Handoff', file: 'dual_arm_handoff.vortexa.json', template: 'dual_arm_humanoid' },
+    ];
+    function openExamplesPicker() {
+      showStatus('Examples', 'Choose a bundled example', 'success');
       const tab = document.querySelector('.dock-tab[data-tab="status"]');
       if (tab) tab.click();
-    };
+      const el = document.getElementById('project-list');
+      if (!el) {
+        // Fallback: prompt
+        const names = BUNDLED_EXAMPLES.map(function(e, i){ return (i+1)+'. '+e.name; }).join('\n');
+        const pick = prompt('Open example:\n' + names + '\n\nEnter 1-' + BUNDLED_EXAMPLES.length, '1');
+        const idx = (parseInt(pick, 10) || 1) - 1;
+        if (idx >= 0 && idx < BUNDLED_EXAMPLES.length) {
+          send({ action: 'load_project', file: BUNDLED_EXAMPLES[idx].file, token: window.__VORTEXA_TOKEN });
+        }
+        return;
+      }
+      let h = '<div style="margin-bottom:8px;color:var(--muted)">Bundled examples — tap to load</div>';
+      BUNDLED_EXAMPLES.forEach(function(e) {
+        h += '<div class="part-pick" data-file="' + e.file + '" data-ex="1" style="padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer;display:flex;justify-content:space-between;">'
+          + '<span>' + e.name + '</span><span style="color:var(--accent)">Open</span></div>';
+      });
+      el.innerHTML = h;
+      el.querySelectorAll('[data-file]').forEach(function(row) {
+        row.onclick = function() {
+          showStatus('Loading', row.dataset.file, 'success');
+          send({ action: 'load_project', file: row.dataset.file });
+        };
+      });
+      // Also refresh from server when available
+      send({ action: 'list_projects' });
+    }
+    (document.getElementById('btn-examples')||{}).onclick = openExamplesPicker;
 
     function applyLoadedProject(project) {
       if (!project) return;
-      if (project.use_template) {
-        loadTemplate(project.use_template);
-        if (project.scene) { sceneObjects = project.scene; ensureSceneGroup(); }
-        showStatus('Example', project.name || project.use_template, 'success');
-        return;
+      if (project.use_template || !(project.topology && project.topology.length)) {
+        var tpl = project.use_template || project.template;
+        if (tpl && typeof loadTemplate === 'function') {
+          loadTemplate(tpl);
+          if (project.scene) { sceneObjects = project.scene; try { ensureSceneGroup(); } catch(e) {} }
+          showStatus('Example', project.name || tpl, 'success');
+          return;
+        }
       }
       if (project.topology && project.topology.length) {
         topology = project.topology;
