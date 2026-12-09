@@ -243,7 +243,7 @@
   </div>
 
   <div id="topbar">
-    <div class="brand">Vortexa <em>Studio</em> <small>v3.11.2</small></div>
+    <div class="brand">Vortexa <em>Studio</em> <small>v3.12.0</small></div>
     <div class="spacer"></div>
     <div id="conn-pill" class="pill off">Offline</div>
   </div>
@@ -614,6 +614,8 @@
         listeners.message.forEach(function(fn){ try{fn(data);}catch(e){} });
         if(data.action === 'load_template' && data.status === 'success'){
           topology = data.topology || [];
+          // stamp default materials so chips can recolor parts
+          topology.forEach(function(L){ if(!L.material) L.material = currentMat || 'aluminum'; });
           currentTemplateId = data.template_name || currentTemplateId;
           const nDoF = topology.filter(function(l){ return l.type !== 'fixed'; }).length;
           jointAngles = new Array(nDoF).fill(0);
@@ -1298,7 +1300,7 @@
     let availablePresets = {};
     let jointPivots = [];
     let currentMat = 'aluminum';
-    const matColors = { aluminum: 0x9ca3af, carbon: 0x1f2937, titanium: 0x94a3b8, plastic: 0xf59e0b, steel: 0x6b7280, abs: 0x38bdf8 };
+    const matColors = { aluminum: 0x9ca3af, aluminum_7075: 0xb0b8c0, carbon: 0x1f2937, titanium: 0x94a3b8, plastic: 0xf59e0b, steel: 0x6b7280, steel_stainless_304: 0xcbd5e1, abs: 0x38bdf8, petg: 0x22d3ee, pla: 0x4ade80, nylon_pa12: 0xa78bfa, pom_delrin: 0xfde68a };
     let selectedPartIdx = -1;
     let partsCatalog = null;
     let targetMesh = null;
@@ -1346,6 +1348,19 @@
     window.addEventListener('resize', resize); resize();
 
     function buildRobotVisual(topo) {
+      // Rebuild allChains from topology.chain tags if server did not send them
+      if ((!allChains || Object.keys(allChains).length < 2) && topo && topo.length) {
+        var by = {};
+        topo.forEach(function(l) {
+          var c = l.chain || 'main';
+          if (!by[c]) by[c] = [];
+          by[c].push(l);
+        });
+        if (Object.keys(by).length > 1) {
+          allChains = by;
+          if (!activeChain) activeChain = Object.keys(by).find(function(k){ return k !== 'torso' && k !== 'body'; }) || Object.keys(by)[0];
+        }
+      }
       if (allChains && typeof allChains === 'object' && Object.keys(allChains).length > 1) {
         buildMultiChainVisual();
         return;
@@ -1494,7 +1509,8 @@
       const off = indexOffset || 0;
       (links || []).forEach((link, i) => {
         const isRootFixed = (i === 0 && link.type === 'fixed' && off === 0);
-        const built = makeLinkMeshes(link, isRootFixed, col, dimmed);
+        const linkCol = matColors[(link.material || '').toLowerCase()] || col;
+        const built = makeLinkMeshes(link, isRootFixed, linkCol, dimmed);
         built.pivot.userData.partIndex = off + i;
         parent.add(built.pivot);
         partPivotList.push({ pivot: built.pivot, mats: built.mats || [], index: off + i });
@@ -2260,34 +2276,34 @@
         ch.classList.add('active');
         var id = ch.dataset.ee || 'tool_flange';
         var specs = {
-          parallel_gripper: {name:'parallel_gripper', type:'revolute', length:0.1, radius:0.04, mass:0.35, kind:'gripper'},
-          vacuum_cup: {name:'vacuum_cup', type:'fixed', length:0.06, radius:0.04, mass:0.15, kind:'gripper'},
-          tool_flange: {name:'tool_flange', type:'fixed', length:0.04, radius:0.045, mass:0.2, kind:'flange'},
-          camera_mount: {name:'camera_mount', type:'fixed', length:0.05, radius:0.03, mass:0.12, kind:'sensor'}
+          parallel_gripper: {name:'gripper', type:'revolute', length:0.1, radius:0.04, mass:0.35, kind:'gripper'},
+          vacuum_cup: {name:'vacuum', type:'fixed', length:0.06, radius:0.04, mass:0.15, kind:'vacuum'},
+          tool_flange: {name:'flange', type:'fixed', length:0.04, radius:0.045, mass:0.2, kind:'flange'},
+          camera_mount: {name:'camera', type:'fixed', length:0.05, radius:0.03, mass:0.12, kind:'sensor'}
         };
         var s = specs[id] || specs.tool_flange;
-        var parentIdx = topology.length ? topology.length - 1 : 0;
-        if (selectedPartIdx >= 0) parentIdx = selectedPartIdx;
-        topology.push({
+        if (!topology.length) {
+          showStatus('No robot', 'Load a blueprint first, then attach end effector.', 'warn');
+          return;
+        }
+        var parentIdx = selectedPartIdx >= 0 ? selectedPartIdx : topology.length - 1;
+        var part = {
           name: s.name + '_' + topology.length,
-          type: s.type,
-          axis: 'z',
-          length: s.length,
-          radius: s.radius,
-          mass: s.mass,
-          parent: parentIdx,
-          material: currentMat,
-          kind: s.kind,
-          limit: s.type === 'revolute' ? {lower:-0.8, upper:0.8, effort:20, velocity:1} : undefined
-        });
+          type: s.type, axis: 'z', length: s.length, radius: s.radius, mass: s.mass,
+          parent: parentIdx, material: currentMat, kind: s.kind,
+          chain: topology[parentIdx].chain || activeChain || 'main'
+        };
+        if (s.type === 'revolute') part.limit = {lower: -0.9, upper: 0.9, effort: 20, velocity: 1.5};
+        topology.push(part);
+        // Mirror into allChains active chain for multi-chain visual
+        if (allChains && part.chain && allChains[part.chain]) {
+          allChains[part.chain].push(Object.assign({}, part, {parent: allChains[part.chain].length - 1}));
+        }
         selectedPartIdx = topology.length - 1;
         var nDoF = topology.filter(function(l){ return l.type !== 'fixed'; }).length;
         while (jointAngles.length < nDoF) jointAngles.push(0);
-        if (typeof buildSliders==='function') buildSliders();
-        if (typeof buildLinkList==='function') buildLinkList();
-        if (typeof buildRobotVisual==='function') buildRobotVisual(topology);
-        else if (window.VortexaView && VortexaView.buildRobot) VortexaView.buildRobot(topology, jointAngles);
-        showStatus('End effector attached', s.name + ' on part #' + parentIdx, 'success');
+        buildSliders(); buildLinkList(); buildRobotVisual(topology);
+        showStatus('End effector on robot', s.name + ' attached to ' + (topology[parentIdx].name||parentIdx), 'success');
       };
     });
 
@@ -2395,10 +2411,26 @@
 
     document.querySelectorAll('.chip[data-mat]').forEach(chip => {
       chip.onclick = () => {
-        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.chip[data-mat]').forEach(c => c.classList.remove('active'));
         chip.classList.add('active');
         currentMat = chip.dataset.mat;
-        if (topology.length) buildRobotVisual(topology);
+        if (selectedPartIdx < 0 && topology.length) selectedPartIdx = topology.length - 1;
+        if (selectedPartIdx >= 0 && topology[selectedPartIdx]) {
+          topology[selectedPartIdx].material = currentMat;
+          // Also set on same-named chain copies
+          if (allChains) {
+            Object.keys(allChains).forEach(function(ck) {
+              (allChains[ck] || []).forEach(function(L) {
+                if (L.name === topology[selectedPartIdx].name) L.material = currentMat;
+              });
+            });
+          }
+          buildRobotVisual(topology);
+          if (typeof buildLinkList === 'function') buildLinkList();
+          showStatus('Material applied', (topology[selectedPartIdx].name || ('#'+selectedPartIdx)) + ' → ' + currentMat, 'success');
+        } else {
+          showStatus('Select a part', 'Open Edit tab, tap a part, then choose material.', 'warn');
+        }
       };
     });
 
@@ -2499,7 +2531,7 @@
     const _prevHandle = typeof handleServerMessage === 'function' ? handleServerMessage : null;
 
 
-    // ===== TexaKit parts library + workspaces (v3.11.2) =====
+    // ===== TexaKit parts library + workspaces (v3.12.0) =====
     const PARTS_FALLBACK = {"version": "3.1", "description": "TexaKit parts \u2014 everything to build a robot from scratch", "categories": {"structure": {"label": "Structure", "parts": [{"id": "base_plate", "name": "Base Plate", "kind": "base", "type": "fixed", "length": 0.12, "radius": 0.1, "mass": 2.5, "icon": "#"}, {"id": "link_tube", "name": "Tube Link", "kind": "link", "type": "revolute", "length": 0.3, "radius": 0.035, "mass": 0.8, "icon": "+"}, {"id": "link_box", "name": "Box Link", "kind": "link", "type": "revolute", "length": 0.2, "radius": 0.05, "mass": 1.0, "icon": "\u25a1"}, {"id": "spacer", "name": "Spacer", "kind": "link", "type": "fixed", "length": 0.05, "radius": 0.03, "mass": 0.15, "icon": "\u2013"}, {"id": "bracket_l", "name": "L-Bracket", "kind": "link", "type": "fixed", "length": 0.08, "radius": 0.025, "mass": 0.2, "icon": "\u2310"}, {"id": "chassis", "name": "Chassis Frame", "kind": "base", "type": "fixed", "length": 0.2, "radius": 0.15, "mass": 3.0, "icon": "\u25a6"}, {"id": "torso_shell", "name": "Torso Shell", "kind": "link", "type": "fixed", "length": 0.28, "radius": 0.12, "mass": 4.0, "icon": "O"}]}, "actuation": {"label": "Actuation", "parts": [{"id": "joint_rev", "name": "Revolute Joint", "kind": "joint", "type": "revolute", "axis": "z", "length": 0.08, "radius": 0.04, "mass": 0.4, "icon": "o"}, {"id": "joint_rev_y", "name": "Pitch Joint", "kind": "joint", "type": "revolute", "axis": "y", "length": 0.08, "radius": 0.04, "mass": 0.4, "icon": "\u21bb"}, {"id": "joint_rev_x", "name": "Roll Joint", "kind": "joint", "type": "revolute", "axis": "x", "length": 0.08, "radius": 0.04, "mass": 0.4, "icon": "\u27f3"}, {"id": "joint_prism", "name": "Prismatic Joint", "kind": "joint", "type": "prismatic", "axis": "z", "length": 0.15, "radius": 0.03, "mass": 0.5, "icon": "\u2195"}, {"id": "servo_std", "name": "Standard Servo", "kind": "joint", "type": "revolute", "axis": "z", "length": 0.06, "radius": 0.025, "mass": 0.12, "icon": "S"}, {"id": "motor_hub", "name": "Motor Hub", "kind": "joint", "type": "continuous", "axis": "z", "length": 0.05, "radius": 0.04, "mass": 0.3, "icon": "M"}, {"id": "gearbox", "name": "Gearbox", "kind": "link", "type": "fixed", "length": 0.07, "radius": 0.045, "mass": 0.6, "icon": "\u2699"}]}, "mobility": {"label": "Mobility", "parts": [{"id": "wheel_diff", "name": "Drive Wheel", "kind": "wheel", "type": "continuous", "axis": "y", "length": 0.04, "radius": 0.08, "mass": 0.5, "icon": "\u25ce"}, {"id": "wheel_omni", "name": "Omni Wheel", "kind": "wheel", "type": "continuous", "axis": "y", "length": 0.03, "radius": 0.06, "mass": 0.35, "icon": "\u25c9"}, {"id": "caster", "name": "Caster", "kind": "wheel", "type": "fixed", "length": 0.03, "radius": 0.03, "mass": 0.1, "icon": "\u00b0"}, {"id": "track_seg", "name": "Track Segment", "kind": "link", "type": "fixed", "length": 0.12, "radius": 0.04, "mass": 0.4, "icon": "\u2261"}, {"id": "leg_hip", "name": "Leg Hip", "kind": "joint", "type": "revolute", "axis": "z", "length": 0.08, "radius": 0.035, "mass": 0.35, "icon": "\u2227"}, {"id": "leg_knee", "name": "Leg Knee", "kind": "joint", "type": "revolute", "axis": "y", "length": 0.14, "radius": 0.03, "mass": 0.4, "icon": "\u2220"}, {"id": "prop_arm", "name": "Prop Arm", "kind": "link", "type": "fixed", "length": 0.22, "radius": 0.015, "mass": 0.08, "icon": "\u2013"}, {"id": "rotor_hub", "name": "Rotor Hub", "kind": "joint", "type": "continuous", "axis": "z", "length": 0.03, "radius": 0.025, "mass": 0.05, "icon": "\u2726"}]}, "sensing": {"label": "Sensing", "parts": [{"id": "imu_link", "name": "IMU", "kind": "sensor", "type": "fixed", "length": 0.03, "radius": 0.02, "mass": 0.02, "icon": "\u25ce", "sensor": "imu"}, {"id": "rgb_camera", "name": "RGB Camera", "kind": "sensor", "type": "fixed", "length": 0.04, "radius": 0.025, "mass": 0.08, "icon": "\u25a3", "sensor": "camera"}, {"id": "depth_camera", "name": "Depth Camera", "kind": "sensor", "type": "fixed", "length": 0.05, "radius": 0.03, "mass": 0.15, "icon": "\u25eb", "sensor": "depth"}, {"id": "lidar_2d", "name": "2D LiDAR", "kind": "sensor", "type": "fixed", "length": 0.04, "radius": 0.04, "mass": 0.2, "icon": "\u25cd", "sensor": "lidar"}, {"id": "force_torque", "name": "F/T Sensor", "kind": "sensor", "type": "fixed", "length": 0.03, "radius": 0.035, "mass": 0.12, "icon": "\u2696", "sensor": "ft"}, {"id": "encoder", "name": "Encoder", "kind": "sensor", "type": "fixed", "length": 0.02, "radius": 0.02, "mass": 0.03, "icon": "\u2300", "sensor": "encoder"}]}, "power": {"label": "Power & Compute", "parts": [{"id": "battery_pack", "name": "Battery Pack", "kind": "power", "type": "fixed", "length": 0.1, "radius": 0.05, "mass": 1.2, "icon": "\u25ae"}, {"id": "pdu", "name": "Power Dist.", "kind": "power", "type": "fixed", "length": 0.06, "radius": 0.04, "mass": 0.25, "icon": "\u26a1"}, {"id": "mcu_board", "name": "MCU Board", "kind": "compute", "type": "fixed", "length": 0.05, "radius": 0.04, "mass": 0.08, "icon": "\u29c9"}, {"id": "sbc", "name": "SBC (Pi/Jetson)", "kind": "compute", "type": "fixed", "length": 0.08, "radius": 0.05, "mass": 0.2, "icon": "\u25a3"}, {"id": "motor_driver", "name": "Motor Driver", "kind": "power", "type": "fixed", "length": 0.05, "radius": 0.03, "mass": 0.1, "icon": "\u25b7"}]}, "end_effectors": {"label": "End Effectors", "parts": [{"id": "parallel_gripper", "name": "Parallel Gripper", "kind": "gripper", "type": "revolute", "axis": "z", "length": 0.1, "radius": 0.04, "mass": 0.35, "icon": "[]"}, {"id": "vacuum_cup", "name": "Vacuum Cup", "kind": "gripper", "type": "fixed", "length": 0.06, "radius": 0.04, "mass": 0.15, "icon": "\u222a"}, {"id": "tool_flange", "name": "Tool Flange", "kind": "flange", "type": "fixed", "length": 0.04, "radius": 0.045, "mass": 0.2, "icon": "\u2299"}, {"id": "suction_array", "name": "Suction Array", "kind": "gripper", "type": "fixed", "length": 0.08, "radius": 0.06, "mass": 0.4, "icon": "\u2237"}, {"id": "magnetic_ee", "name": "Magnetic EE", "kind": "gripper", "type": "fixed", "length": 0.05, "radius": 0.04, "mass": 0.25, "icon": "\u78c1"}, {"id": "welding_torch", "name": "Weld Torch", "kind": "tool", "type": "fixed", "length": 0.18, "radius": 0.025, "mass": 0.5, "icon": "T"}]}}, "materials": [{"id": "aluminum", "name": "Aluminum", "density": 2700, "color": "#9ca3af"}, {"id": "carbon", "name": "Carbon Fiber", "density": 1600, "color": "#1f2937"}, {"id": "titanium", "name": "Titanium", "density": 4500, "color": "#94a3b8"}, {"id": "plastic", "name": "Engineering Plastic", "density": 1400, "color": "#f59e0b"}, {"id": "steel", "name": "Steel", "density": 7850, "color": "#6b7280"}, {"id": "abs", "name": "ABS", "density": 1050, "color": "#38bdf8"}]};
 
     function loadPartsCatalog() {
@@ -2823,7 +2855,7 @@
     loadPartsCatalog();
 
 
-    // ===== v3.11.2 — validate, projects, scene, mesh, first-run, dual-arm =====
+    // ===== v3.12.0 — validate, projects, scene, mesh, first-run, dual-arm =====
     let sceneObjects = [];
     let sceneGroup = null;
 

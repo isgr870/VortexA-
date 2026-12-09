@@ -95,64 +95,36 @@ for d in (TEMPLATES_DIR, URDF_DIR, CONFIG_DIR):
 
 
 def assemble_multi_chain_topology(template: dict, chain_name: str | None = None) -> list:
-    """Build a full topology from multi-chain templates (torso + all arms/legs).
-    If chain_name is set and mode is single-chain preview, still prefer full robot for dual_arm.
-    """
+    """Assemble full multi-chain robot: body + every limb with correct parent indices."""
     chains = template.get("chains") or {}
     if not chains:
         return list(template.get("links") or [])
     body_key = "torso" if "torso" in chains else ("body" if "body" in chains else None)
-    # Prefer full assembly for humanoid / multi-arm / hexapod
-    multi = bool(template.get("multi_chain"))
     order = []
     if body_key:
         order.append(body_key)
     for k in chains:
         if k != body_key:
             order.append(k)
-    # Single-chain only when explicitly requested via data flag later; default full
     topo = []
-    name_to_idx = {}
+    body_root_idx = 0
     for ck in order:
         segment = chains.get(ck) or []
-        base_offset = len(topo)
+        base = len(topo)
         for i, raw in enumerate(segment):
             link = dict(raw)
-            # Remap numeric parents into assembled index space
-            p = link.get("parent")
-            if p is None or p == "" or p in ("world", "base"):
-                if ck != body_key and body_key is not None:
-                    # root of limb attaches to body root
-                    link["parent"] = name_to_idx.get(chains[body_key][0].get("name"), 0)
-                else:
-                    link["parent"] = None
-            elif isinstance(p, int) or (isinstance(p, str) and str(p).isdigit()):
-                pi = int(p)
-                if ck != body_key and i == 0:
-                    # first link of limb → body
-                    link["parent"] = name_to_idx.get(chains[body_key][0].get("name"), 0) if body_key else 0
-                elif pi < len(segment):
-                    # parent within same segment → remap by name after insert
-                    parent_name = segment[pi].get("name")
-                    # Will fix after name_to_idx filled for this segment's prior links
-                    link["_parent_name"] = parent_name
-                else:
-                    # indices into full robot (legacy dual_arm right arm)
-                    if 0 <= pi < base_offset:
-                        link["parent"] = pi
-                    else:
-                        link["parent"] = name_to_idx.get(chains[body_key][0].get("name"), 0) if body_key else 0
-            else:
-                link["_parent_name"] = str(p)
             link["chain"] = ck
+            if i == 0:
+                if ck == body_key:
+                    link["parent"] = None
+                    body_root_idx = base
+                else:
+                    link["parent"] = body_root_idx
+            else:
+                link["parent"] = base + i - 1
             topo.append(link)
-            name_to_idx[link.get("name")] = len(topo) - 1
-        # second pass parent_name resolution for this segment
-        for j in range(base_offset, len(topo)):
-            if "_parent_name" in topo[j]:
-                pn = topo[j].pop("_parent_name")
-                topo[j]["parent"] = name_to_idx.get(pn, topo[j].get("parent"))
     return topo if topo else list(template.get("links") or [])
+
 
 
 def load_template(template_name: str) -> dict:
