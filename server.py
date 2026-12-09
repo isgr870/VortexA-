@@ -94,6 +94,43 @@ for d in (TEMPLATES_DIR, URDF_DIR, CONFIG_DIR):
 
 
 
+
+def topology_for_kinematics(data, topology):
+    """Prefer active chain + body for multi-chain robots so FK/IK are not serial-sum of all limbs."""
+    chain = data.get("chain") or data.get("active_chain")
+    if not chain or not topology:
+        return topology
+    # Collect body + requested chain
+    body_names = {"torso", "body"}
+    selected = []
+    idx_map = {}
+    for i, link in enumerate(topology):
+        ck = link.get("chain")
+        name = (link.get("name") or "").lower()
+        if ck == chain or ck in body_names or name in body_names or (ck is None and i == 0):
+            new = dict(link)
+            old_parent = new.get("parent")
+            selected.append(new)
+            idx_map[i] = len(selected) - 1
+    if len(selected) < 2:
+        return topology
+    # Remap parents into selected index space
+    orig_indices = [i for i in idx_map]
+    # rebuild with correct parents
+    out = []
+    inv = {v: k for k, v in idx_map.items()}
+    for new_i, link in enumerate(selected):
+        p = link.get("parent")
+        if p is None:
+            link["parent"] = None
+        elif p in idx_map:
+            link["parent"] = idx_map[p]
+        else:
+            # parent not in selection — attach to first body
+            link["parent"] = 0 if new_i > 0 else None
+        out.append(link)
+    return out
+
 def assemble_multi_chain_topology(template: dict, chain_name: str | None = None) -> list:
     """Assemble full multi-chain robot: body + every limb with correct parent indices."""
     chains = template.get("chains") or {}
@@ -204,7 +241,7 @@ async def handle_client(websocket):
                     continue
             # Token gate for mutating / export / filesystem actions
             protected = {
-                "compile_urdf", "export_ros2", "export_mjcf", "export_usd",
+                "compile_urdf", "export_urdf", "export_ros2", "export_mjcf", "export_usd",
                 "export_trajectory", "export_trajectory_csv", "save_project",
                 "load_project", "motion_save", "import_urdf", "export_pybullet",
                 "release_pack", "bom", "fabrication_brief", "assign_material",
@@ -288,6 +325,7 @@ async def handle_client(websocket):
 
                 elif action == "compute_fk":
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
+                    topology = topology_for_kinematics(data, topology)
                     joint_angles = data.get("joint_angles", [0.0] * 6)
                     engine = KinematicsEngine(topology)
                     tcp = data.get("tcp_offset") or {}
@@ -311,6 +349,7 @@ async def handle_client(websocket):
 
                 elif action == "compute_ik":
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
+                    topology = topology_for_kinematics(data, topology)
                     target = data.get("target", [0.5, 0.0, 0.8])
                     initial = data.get("initial_angles") or data.get("joint_angles")
                     engine = KinematicsEngine(topology)
@@ -343,7 +382,9 @@ async def handle_client(websocket):
                         "mass_matrix": mass_matrix,
                     }
 
-                elif action == "compile_urdf":
+                elif action in ("compile_urdf", "export_urdf"):
+                    # export_urdf is an alias used by some clients
+
                     topology = data.get("topology") or load_template("articulated_arm")["links"]
                     robot_name = safe_name(data.get("robot_name", "vortexa_robot"), "vortexa_robot")
                     urdf_str, export_report = generate_urdf_with_report(
