@@ -73,7 +73,7 @@ def main():
         print(f"Port {HTTP_PORT} in use. Close other HTTP servers.")
 
     httpd = start_http()
-    url = f"http://{HOST}:{HTTP_PORT}/?v=360"
+    url = f"http://{HOST}:{HTTP_PORT}/?v={open(ROOT/"VERSION").read().strip().replace(".","")}"
     print("Vortexa Studio")
     print("  UI ", url)
     print("  WS ", f"ws://{HOST}:{WS_PORT}")

@@ -43,6 +43,16 @@ Architecture is **local-first, evidence-centric**. Cloud is optional later, neve
 - No silent topology invention  
 - Support matrix is law; claims outside it are bugs in marketing  
 
+## Access doctrine (Global South & under-resourced labs)
+
+- **Price:** core forever free; no paywall on design, validate, export  
+- **Bandwidth:** vendor assets in-tree; works after one offline install  
+- **Hardware:** phone-class and laptop-class are first-class  
+- **Quality bar:** a feature is shipped only when its workflow works, fails visibly, and is documented in SUPPORT_MATRIX  
+- **Sovereignty:** models and exports stay on the user’s machine by default  
+
+Western commercial stacks (CAD seats, cloud sim) are excellent and expensive. VortexA exists so capable engineers are not blocked by price or connectivity.
+
 ## Success metric
 
 A lab in Nairobi or Berlin can install VortexA offline, build or import a robot, validate, export, and hold a **report** that states exactly what was preserved, approximated, and not tested — then load artifacts in their toolchain with fewer surprises.

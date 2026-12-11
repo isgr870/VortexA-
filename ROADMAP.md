@@ -1,5 +1,24 @@
 # Roadmap
 
+## Now (access-first quality)
+- [x] Universal launcher (`launch_vortexa.py`) — not Termux-bound  
+- [x] Dual-arm / multi-chain assembly + real material & EE mutation  
+- [x] Export evidence pack (URDF/MJCF/USD/ROS2/BOM)  
+- [ ] Viewport pick + full edit inspector (pro authoring)  
+- [ ] Import URDF UI complete  
+- [ ] Desktop release artifacts green on CI for Win/Linux/macOS  
+
+## Next
+- Denser TexaKit (actuators, sections) with real attach semantics  
+- Optional MuJoCo/check_urdf oracles in CI (when runners allow)  
+- Offline curriculum pack for universities  
+
+## Non-goals
+- Replacing SolidWorks / Onshape / Isaac as full CAD or training stack  
+- Claiming physics certification from structural scores alone  
+
+# Roadmap
+
 ## Done foundation (v3.7–v3.9)
 
 - [x] Platform thesis + support matrix + Africa/on-the-go deployment docs

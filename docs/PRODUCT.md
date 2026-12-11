@@ -36,3 +36,19 @@ Offline robot **design, integrity, and release** studio: sketch kinematics, vali
 
 ## Ask for partners / investors
 Funding or collaboration should target: deeper kinematics, exporter certification pipelines, and mobile packaging — not a rewrite of the existing design loop.
+
+
+## Quality rule (non-negotiable)
+
+A UI control is **not a feature** until:
+
+1. The end-to-end workflow works on a clean install  
+2. Failure modes are visible (not silent no-ops)  
+3. SUPPORT_MATRIX lists it under implemented or partial with limits  
+4. At least one automated or documented manual check exists  
+
+Placeholder buttons are bugs. Global South users cannot waste time on demos that do not export.
+
+## Affordability
+
+Core Studio: **free (MIT)**. Cost to a student lab ≈ electricity + optional hardware for physical robots. Software seat cost target: **$0** for design/validate/export.

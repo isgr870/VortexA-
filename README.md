@@ -2,10 +2,12 @@
 
 [![CI](https://github.com/isgr870/VortexA-/actions/workflows/ci.yml/badge.svg)](https://github.com/isgr870/VortexA-/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-3.11.0-informational)](VERSION)
+[![Version](https://img.shields.io/badge/version-3.13.0-informational)](VERSION)
 [![Release](https://img.shields.io/github/v/release/isgr870/VortexA-?sort=semver)](https://github.com/isgr870/VortexA-/releases)
 
 **Offline-first workspace for designing, validating, and exporting robots — on phone, desktop, and web.**
+
+Built so labs that **cannot afford expensive Western seats** still get serious robot description, validation, and export evidence — free core, local-first, no artificial crippling of the workflow.
 
 Author manipulators, mobile bases, and research platforms → validate structure → export **URDF · ROS 2 · MuJoCo · USD** with evidence reports → BOM / release pack for handoff.
 
@@ -50,15 +52,17 @@ Full paths: [docs/DEMO.md](docs/DEMO.md)
 
 Details and limits: [docs/EXPORTS.md](docs/EXPORTS.md)
 
-## Quick start (from source)
+## Quick start (any platform)
 ```bash
 git clone https://github.com/isgr870/VortexA-.git
 cd VortexA-
-pip install -r requirements-dev.txt
-pytest -q
-python packaging/desktop_entry.py
-# or: ./texup   # Termux
+pip install -r requirements.txt
+python launch_vortexa.py
+# Android Termux: ./texup
+# Dev tests: pip install -r requirements-dev.txt && pytest -q
 ```
+
+Access doctrine: [docs/ACCESS.md](docs/ACCESS.md) · Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ## Security defaults
 - Bind **127.0.0.1** only (`VORTEXA_ALLOW_LAN=1` to expose)

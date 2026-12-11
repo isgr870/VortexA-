@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Prefer on desktop: python launch_vortexa.py
 # texup — start VortexA Studio
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
